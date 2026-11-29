@@ -14,6 +14,7 @@ import {
     planAudio,
     planCompression,
 } from '../core/planner.ts';
+import { computeMeasuredRetryFactor } from '../core/rate-control.ts';
 import { probeVideoFile } from '../core/probe.ts';
 import type {
     BrowserCapabilities,
@@ -61,6 +62,7 @@ type WorkerStartRequest = {
     codec: CodecChoice;
     tier: EngineTier;
     bitrateMode?: 'variable' | 'constant';
+    safetyFactor?: number;
     saveFileHandle?: FileSystemFileHandleLike;
     saveWritable?: WritableStream<unknown>;
     ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
@@ -98,6 +100,9 @@ interface CompressorState {
     activeJobId: string | null;
     activeBlobUrlCleanup: (() => void) | null;
     previewObjectUrl: string | null;
+    lastResult: CompressionResult | null;
+    lastSafetyFactor: number;
+    lastAudioKbps: number;
 }
 
 function formatMb(bytes: number): string {
@@ -178,6 +183,9 @@ export function initCompressor(): void {
         activeJobId: null,
         activeBlobUrlCleanup: null,
         previewObjectUrl: null,
+        lastResult: null,
+        lastSafetyFactor: BITRATE_SAFETY_FACTOR,
+        lastAudioKbps: 0,
     };
 
     // DOM elements
@@ -769,6 +777,19 @@ export function initCompressor(): void {
             if (!result.targetMet) {
                 overshootBanner.classList.remove('hidden');
                 overshootText.textContent = `Compressed file (${formatMb(result.outputBytes)}) exceeded ${targetMb} MB target by ${formatMb(result.overshootBytes)}.`;
+                if (retryTighterBtn) {
+                    const prevFactor = result.appliedSafetyFactor ?? state.lastSafetyFactor;
+                    const audioBytesEstimate =
+                        ((Math.max(0, state.lastAudioKbps) * 1000) / 8) * Math.max(0, metadata.durationS);
+                    const nextFactor = computeMeasuredRetryFactor(
+                        prevFactor,
+                        Math.floor(targetMb * MB_TO_BYTES),
+                        result.outputBytes,
+                        audioBytesEstimate,
+                    );
+                    const relPct = Math.round((nextFactor / Math.max(0.01, prevFactor)) * 100);
+                    retryTighterBtn.textContent = `Retry tighter (${relPct}% calibrated / CBR)`;
+                }
             } else {
                 overshootBanner.classList.add('hidden');
             }
@@ -948,6 +969,8 @@ export function initCompressor(): void {
         }
 
         state.isRunning = true;
+        state.lastAudioKbps = plan.audioKbps;
+        const runSafetyFactor = options?.safetyFactor ?? BITRATE_SAFETY_FACTOR;
         setNotice(errorPanel, null);
         if (resultPanel) resultPanel.classList.add('hidden');
         if (startBtn) startBtn.disabled = true;
@@ -1044,6 +1067,8 @@ export function initCompressor(): void {
                         break;
                     case 'done':
                         if (progressPanel) progressPanel.classList.add('hidden');
+                        state.lastResult = msg.result;
+                        state.lastSafetyFactor = msg.result.appliedSafetyFactor ?? runSafetyFactor;
                         renderCompletionResult(msg.result, metadata, plan.targetMb);
                         finishRun();
                         break;
@@ -1075,6 +1100,7 @@ export function initCompressor(): void {
                 codec: route.codec,
                 tier: route.tier,
                 bitrateMode: options?.bitrateMode ?? 'variable',
+                safetyFactor: options?.safetyFactor,
                 saveFileHandle,
                 ffmpegCoreUrls,
                 nativeAacEncode: caps.nativeAacEncode,
@@ -1201,8 +1227,19 @@ export function initCompressor(): void {
     });
 
     retryTighterBtn?.addEventListener('click', () => {
+        const prevFactor = state.lastResult?.appliedSafetyFactor ?? state.lastSafetyFactor;
+        const durationS = Math.max(0, state.metadata?.durationS ?? 0);
+        const audioBytesEstimate = ((Math.max(0, state.lastAudioKbps) * 1000) / 8) * durationS;
+        const measuredFactor = state.lastResult
+            ? computeMeasuredRetryFactor(
+                  prevFactor,
+                  Math.floor(state.targetMb * MB_TO_BYTES),
+                  state.lastResult.outputBytes,
+                  audioBytesEstimate,
+              )
+            : BITRATE_SAFETY_FACTOR * 0.80;
         void runCompression({
-            safetyFactor: BITRATE_SAFETY_FACTOR * 0.80,
+            safetyFactor: measuredFactor,
             bitrateMode: 'constant',
             skipConsent: true,
         });

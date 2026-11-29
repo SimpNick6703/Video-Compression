@@ -122,4 +122,6 @@ export type CompressionResult = {
   hdrHandlingUsed: HdrHandling;
   targetMet: boolean;
   overshootBytes: number;
+  appliedSafetyFactor?: number;
+  autoCalibrated?: boolean;
 };
