@@ -1328,6 +1328,14 @@ img, svg, video, canvas {
     border-style: dashed;
     border-color: rgba(100, 116, 139, 0.55);
 }
+.vc-choice-btn.is-active.is-unavailable {
+    opacity: 1;
+    background: rgba(6, 182, 212, 0.14);
+    border-style: solid;
+    border-color: #22d3ee;
+    color: #ffffff;
+    box-shadow: inset 0 0 12px rgba(6, 182, 212, 0.18);
+}
 
 .vc-input {
     width: 100%;
