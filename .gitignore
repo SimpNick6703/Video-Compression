@@ -2,8 +2,8 @@ dist/
 build/
 .agents/
 *.spec
-ffmpeg*
-ffprobe*
+/ffmpeg*
+/ffprobe*
 __pycache__/
 *.pyc
 *.pyo
@@ -26,3 +26,6 @@ launch-film/
 
 # deja session history, machine-local
 .deja/
+
+# Web dependencies
+node_modules/
