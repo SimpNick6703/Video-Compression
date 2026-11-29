@@ -142,7 +142,7 @@ function resolveProbeGeometry(hint?: CapabilityProbeHint): ProbeGeometry {
     DEFAULT_PROBE_HEIGHT,
   );
   const rawFps = hint?.targetFps ?? hint?.fps ?? DEFAULT_PROBE_FPS;
-  const fps = rawFps > 0 && Number.isFinite(rawFps) ? rawFps : DEFAULT_PROBE_FPS;
+  const fps = rawFps > 0 && Number.isFinite(rawFps) ? Math.max(1, Math.round(rawFps)) : DEFAULT_PROBE_FPS;
   const rawBitrate = hint?.bitrateBps;
   const bitrateBps =
     rawBitrate && Number.isFinite(rawBitrate) && rawBitrate > 0
@@ -238,16 +238,25 @@ async function probeCodecCapability(
   let hardware = false;
   let software = false;
   let matchedCodec = defaultCodec;
+  let swFallbackCodec: string | null = null;
 
   for (const codec of candidates) {
     const hwOk = await isVideoConfigSupported(videoEncoder, codec, geometry, 'prefer-hardware');
     const swOk = await isVideoConfigSupported(videoEncoder, codec, geometry, 'prefer-software');
-    if (hwOk || swOk) {
+    if (hwOk) {
       matchedCodec = codec;
-      hardware = hwOk;
+      hardware = true;
       software = swOk;
       break;
     }
+    if (swOk && swFallbackCodec === null) {
+      swFallbackCodec = codec;
+      software = true;
+    }
+  }
+
+  if (!hardware && swFallbackCodec !== null) {
+    matchedCodec = swFallbackCodec;
   }
 
   const supported = hardware || software;
@@ -360,7 +369,7 @@ export async function findHardwareSupportedCandidate(
     const geometry: ProbeGeometry = {
       width: normalizeProbeDimension(candidate.targetWidth, DEFAULT_PROBE_WIDTH),
       height: normalizeProbeDimension(candidate.targetHeight, DEFAULT_PROBE_HEIGHT),
-      fps: candidate.targetFps > 0 ? candidate.targetFps : DEFAULT_PROBE_FPS,
+      fps: candidate.targetFps > 0 ? Math.max(1, Math.round(candidate.targetFps)) : DEFAULT_PROBE_FPS,
       bitrateBps: Math.max(100_000, Math.round(bitrateBps)),
     };
     const strings = getCandidateCodecStrings(profile, geometry);
@@ -390,6 +399,7 @@ export async function negotiateEncoderConfig(
     hardwareAcceleration: 'prefer-hardware' | 'prefer-software';
     bitrateMode: 'constant' | 'variable';
     allowQuantizer: boolean;
+    allowGpuAuto?: boolean;
   },
   env: CapabilityProbeEnv = getDefaultProbeEnv(),
 ): Promise<NegotiatedEncoderConfig> {
@@ -413,7 +423,9 @@ export async function negotiateEncoderConfig(
   const accelOrder: readonly ('prefer-hardware' | 'no-preference' | 'prefer-software')[] =
     options.hardwareAcceleration === 'prefer-hardware'
       ? ['prefer-hardware', 'no-preference', 'prefer-software']
-      : ['prefer-software', 'no-preference'];
+      : options.allowGpuAuto
+        ? ['no-preference', 'prefer-software']
+        : ['prefer-software', 'no-preference'];
   const latencyOrder: readonly ('quality' | undefined)[] = ['quality', undefined];
 
   const check = async (cfg: VideoEncoderProbeConfig): Promise<boolean> => {

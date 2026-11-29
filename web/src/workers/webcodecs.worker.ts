@@ -31,6 +31,7 @@ import type {
   CodecChoice,
   CompressionProgress,
   CompressionResult,
+  EnginePreference,
   EngineTier,
   OptimalPlan,
   VideoMetadata,
@@ -49,6 +50,7 @@ export type WorkerStartRequest = {
   plan: OptimalPlan;
   codec: CodecChoice;
   tier: EngineTier;
+  enginePreference?: EnginePreference;
   bitrateMode?: 'variable' | 'constant';
   safetyFactor?: number;
   saveFileHandle?: WorkerFileHandleLike;
@@ -318,6 +320,7 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
       hardwareAcceleration: tier === 'webcodecs-hw' ? 'prefer-hardware' : 'prefer-software',
       bitrateMode: pass.bitrateMode,
       allowQuantizer: pass.allowQuantizer,
+      allowGpuAuto: req.enginePreference !== 'ffmpeg-wasm',
     });
 
     if (pass.passIndex === 1 && negotiated.fellBackToSoftware) {

@@ -46,6 +46,7 @@ type WorkerStartRequest = {
     plan: OptimalPlan;
     codec: CodecChoice;
     tier: EngineTier;
+    enginePreference?: EnginePreference;
     bitrateMode?: 'variable' | 'constant';
     safetyFactor?: number;
     ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
@@ -676,8 +677,27 @@ export function initCompressor(): void {
                     return;
                 }
                 state.capabilities = probedCaps;
+                const resolvedRoute = resolveExecutionRoute(probedCaps, {
+                    codec: state.codec,
+                    enginePreference: state.enginePreference,
+                    reencodeAudio: audio.reencodeAudio,
+                    hdr: meta.hdr,
+                    targetHeight: topOptimal.targetHeight,
+                    srcHeight: meta.height,
+                    cacheStatus: state.cacheMap,
+                    fileSizeBytes: meta.fileSizeBytes,
+                });
+                const resolvedPlan = planCompression(meta, targetMb, {
+                    codec: resolvedRoute.codec,
+                    tier: resolvedRoute.tier,
+                    canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
+                    canDecodeAudio: true,
+                    hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
+                });
+                state.route = resolvedRoute;
+                state.plan = resolvedPlan;
                 renderCapabilityBadges();
-                renderRouteBanner(state.route!, state.plan, probedCaps);
+                renderRouteBanner(resolvedRoute, resolvedPlan, probedCaps);
             })();
         }
     }
@@ -1176,6 +1196,7 @@ export function initCompressor(): void {
                 plan,
                 codec: route.codec,
                 tier: route.tier,
+                enginePreference: state.enginePreference,
                 bitrateMode: options?.bitrateMode ?? 'variable',
                 safetyFactor: options?.safetyFactor,
                 ffmpegCoreUrls,

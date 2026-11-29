@@ -362,4 +362,45 @@ describe('resolveExecutionRoute', () => {
     assert.equal(res1080.latencyMode, undefined);
     assert.equal(res1080.fellBackToSoftware, false);
   });
+
+  it('scans past software-only candidates to find a later hardware-supported codec string', async () => {
+    const env = makeEnv();
+    env.VideoEncoder = {
+      isConfigSupported: async (cfg) => {
+        if (cfg.hardwareAcceleration === 'prefer-hardware') {
+          return { supported: cfg.codec === 'avc1.640032' || cfg.codec === 'av01.0.12M.08' };
+        }
+        return { supported: true };
+      },
+    };
+    const caps = await detectBrowserCapabilities(
+      { targetWidth: 2560, targetHeight: 1440, targetFps: 60 },
+      env,
+    );
+    assert.equal(caps.h264.hardware, true);
+    assert.equal(caps.h264.codecString, 'avc1.640032');
+    assert.equal(caps.av1.hardware, true);
+    assert.equal(caps.av1.codecString, 'av01.0.12M.08');
+
+    const gpuAuto = await negotiateEncoderConfig(
+      {
+        codec: 'av1',
+        width: 2560,
+        height: 1440,
+        fps: 60,
+        bitrateBps: 15_976_000,
+        hardwareAcceleration: 'prefer-software',
+        bitrateMode: 'variable',
+        allowQuantizer: false,
+        allowGpuAuto: true,
+      },
+      {
+        ...env,
+        VideoEncoder: {
+          isConfigSupported: async (cfg) => ({ supported: cfg.hardwareAcceleration === 'no-preference' }),
+        },
+      },
+    );
+    assert.equal(gpuAuto.hardwareAcceleration, 'no-preference');
+  });
 });
