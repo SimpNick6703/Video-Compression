@@ -4,8 +4,10 @@ import { describe, it } from 'node:test';
 import {
   type CapabilityProbeEnv,
   detectBrowserCapabilities,
+  findHardwareSupportedCandidate,
   resolveExecutionRoute,
 } from '../src/core/capabilities.ts';
+import { listOptimalCandidates } from '../src/core/planner.ts';
 import type { BrowserCapabilities, HdrSource } from '../src/core/types.ts';
 
 function makeEnv(overrides: {
@@ -20,6 +22,8 @@ function makeEnv(overrides: {
   hevcSw?: boolean;
   hevc10Hw?: boolean;
   hevc10Sw?: boolean;
+  av1Hw?: boolean;
+  av1Sw?: boolean;
   noWebCodecs?: boolean;
   nativeAac?: boolean;
   filePicker?: boolean;
@@ -65,6 +69,11 @@ function makeEnv(overrides: {
             if (cfg.codec.startsWith('hvc1.2.')) {
               return {
                 supported: isHw ? (overrides.hevc10Hw ?? true) : (overrides.hevc10Sw ?? false),
+              };
+            }
+            if (cfg.codec.startsWith('av01.')) {
+              return {
+                supported: isHw ? (overrides.av1Hw ?? true) : (overrides.av1Sw ?? true),
               };
             }
             return { supported: false };
@@ -167,6 +176,13 @@ describe('resolveExecutionRoute', () => {
       software: false,
       codecString: 'hvc1.2.4.L123.90',
       reason: 'HEVC Main10 hardware encoding supported.',
+    },
+    av1: {
+      supported: true,
+      hardware: true,
+      software: true,
+      codecString: 'av01.0.08M.08',
+      reason: 'AV1 Main supported in hardware and software.',
     },
     nativeAacEncode: true,
     fileSystemPicker: true,
@@ -280,5 +296,21 @@ describe('resolveExecutionRoute', () => {
     assert.equal(hdrRoute.tier, 'webcodecs-hw');
     assert.ok(hdrRoute.warnings.some((w) => w.includes('Main10')));
     assert.ok(hdrRoute.warnings.some((w) => w.includes('WebGPU is unavailable')));
+  });
+
+  it('finds a hardware-supported lower candidate when >1080p60 is capped by browser', async () => {
+    const candidates = listOptimalCandidates(100, 47, 3840, 2160, 60);
+    const cappedEnv = makeEnv();
+    cappedEnv.VideoEncoder = {
+      isConfigSupported: async (cfg) => ({
+        supported: cfg.hardwareAcceleration === 'prefer-hardware'
+          ? cfg.width <= 1920 && cfg.height <= 1080
+          : true,
+      }),
+    };
+    const hw = await findHardwareSupportedCandidate(candidates, 'h264', cappedEnv);
+    assert.ok(hw !== null);
+    assert.equal(hw.targetHeight, 1080);
+    assert.equal(hw.targetFps, 60);
   });
 });

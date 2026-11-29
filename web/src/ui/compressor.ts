@@ -1,13 +1,16 @@
 import {
     detectBrowserCapabilities,
+    findHardwareSupportedCandidate,
     resolveExecutionRoute,
 } from '../core/capabilities.ts';
 import {
     BITRATE_SAFETY_FACTOR,
     MB_TO_BYTES,
     MIN_BPP,
+    type OptimalSettings,
     formatOutputFileName,
     getOptimalSettings,
+    listOptimalCandidates,
     planAudio,
     planCompression,
 } from '../core/planner.ts';
@@ -82,9 +85,11 @@ interface CompressorState {
     targetMb: number;
     isCustomTarget: boolean;
     codec: CodecChoice;
+    codecUserSelected: boolean;
     enginePreference: EnginePreference;
     encodeAnyway: boolean;
     plan: OptimalPlan | null;
+    hwAdjustedNote: string | null;
     route: ExecutionRoute | null;
     cacheMap: Partial<Record<'aac-wasm' | 'ffmpeg-wasm', boolean>>;
     isRunning: boolean;
@@ -160,9 +165,11 @@ export function initCompressor(): void {
         targetMb: 50,
         isCustomTarget: false,
         codec: 'hevc',
+        codecUserSelected: false,
         enginePreference: 'auto',
         encodeAnyway: false,
         plan: null,
+        hwAdjustedNote: null,
         route: null,
         cacheMap: {},
         isRunning: false,
@@ -197,8 +204,10 @@ export function initCompressor(): void {
 
     const codecHevcBtn = requireEl<HTMLButtonElement>('vc-codec-hevc');
     const codecH264Btn = requireEl<HTMLButtonElement>('vc-codec-h264');
+    const codecAv1Btn = requireEl<HTMLButtonElement>('vc-codec-av1');
     const codecHevcBadge = requireEl<HTMLElement>('vc-codec-hevc-badge');
     const codecH264Badge = requireEl<HTMLElement>('vc-codec-h264-badge');
+    const codecAv1Badge = requireEl<HTMLElement>('vc-codec-av1-badge');
 
     const engineAutoBtn = requireEl<HTMLButtonElement>('vc-engine-auto');
     const engineWasmBtn = requireEl<HTMLButtonElement>('vc-engine-wasm');
@@ -346,6 +355,7 @@ export function initCompressor(): void {
 
         updateCodecBtn(codecHevcBtn, codecHevcBadge, caps.hevc.hardware, caps.hevc.software);
         updateCodecBtn(codecH264Btn, codecH264Badge, caps.h264.hardware, caps.h264.software);
+        updateCodecBtn(codecAv1Btn, codecAv1Badge, caps.av1.hardware, caps.av1.software);
 
         if (engineAutoBtn && engineAutoBadge) {
             const anyHw = caps.hevc.hardware || caps.h264.hardware;
@@ -390,6 +400,11 @@ export function initCompressor(): void {
             const active = state.codec === 'h264';
             codecH264Btn.classList.toggle('is-active', active);
             codecH264Btn.setAttribute('aria-pressed', String(active));
+        }
+        if (codecAv1Btn) {
+            const active = state.codec === 'av1';
+            codecAv1Btn.classList.toggle('is-active', active);
+            codecAv1Btn.setAttribute('aria-pressed', String(active));
         }
 
         if (engineAutoBtn) {
@@ -453,24 +468,37 @@ export function initCompressor(): void {
         }
 
         const targetMb = Math.max(1, state.targetMb);
-        const optimal = getOptimalSettings(
+        state.hwAdjustedNote = null;
+        let chosenOverride: OptimalSettings | undefined;
+        let effectiveCaps = caps;
+
+        const candidates = listOptimalCandidates(
             targetMb,
             meta.durationS,
             meta.width,
             meta.height,
             meta.fps,
         );
+        const topOptimal = candidates[0];
         const audio = planAudio(meta.audioCodec, meta.audioKbps, targetMb, meta.durationS, {
             canEncodeAac: caps.nativeAacEncode || caps.wasm,
             canDecodeSource: true,
         });
 
-        const route = resolveExecutionRoute(caps, {
+        const selectedCap =
+            state.codec === 'hevc'
+                ? caps.hevc
+                : state.codec === 'av1'
+                  ? caps.av1
+                  : caps.h264;
+
+        // Synchronous fallback note will be refined by async HW geometry probe if needed
+        const route = resolveExecutionRoute(effectiveCaps, {
             codec: state.codec,
             enginePreference: state.enginePreference,
             reencodeAudio: audio.reencodeAudio,
             hdr: meta.hdr,
-            targetHeight: optimal.targetHeight,
+            targetHeight: topOptimal.targetHeight,
             srcHeight: meta.height,
             cacheStatus: state.cacheMap,
             fileSizeBytes: meta.fileSizeBytes,
@@ -482,6 +510,7 @@ export function initCompressor(): void {
             canEncodeAac: caps.nativeAacEncode || caps.wasm,
             canDecodeAudio: true,
             hdr10HardwareSupported: caps.hevcHdr10.hardware,
+            overrideSettings: chosenOverride,
         });
 
         state.route = route;
@@ -502,6 +531,47 @@ export function initCompressor(): void {
         const blockedByWasmMissing = route.tier === 'ffmpeg-wasm' && !caps.wasm;
         if (startBtn) {
             startBtn.disabled = state.isRunning || blockedByTarget || blockedByWasmMissing;
+        }
+
+        if (state.enginePreference === 'auto' && !selectedCap.hardware && candidates.length > 1) {
+            void findHardwareSupportedCandidate(candidates, state.codec).then(async (hwCand) => {
+                if (!hwCand || state.metadata !== meta || state.targetMb !== targetMb) return;
+                const reCaps = await detectBrowserCapabilities({
+                    width: meta.width,
+                    height: meta.height,
+                    fps: meta.fps,
+                    targetWidth: hwCand.targetWidth,
+                    targetHeight: hwCand.targetHeight,
+                    targetFps: hwCand.targetFps,
+                });
+                if (state.metadata !== meta || state.targetMb !== targetMb) return;
+                state.capabilities = reCaps;
+                state.hwAdjustedNote =
+                    `Adjusted target from ${topOptimal.targetWidth}x${topOptimal.targetHeight} @ ${Math.round(topOptimal.targetFps)} fps to ` +
+                    `${hwCand.targetWidth}x${hwCand.targetHeight} @ ${Math.round(hwCand.targetFps)} fps to enable GPU hardware encode (Tier 1 HW).`;
+                const hwRoute = resolveExecutionRoute(reCaps, {
+                    codec: state.codec,
+                    enginePreference: state.enginePreference,
+                    reencodeAudio: audio.reencodeAudio,
+                    hdr: meta.hdr,
+                    targetHeight: hwCand.targetHeight,
+                    srcHeight: meta.height,
+                    cacheStatus: state.cacheMap,
+                    fileSizeBytes: meta.fileSizeBytes,
+                });
+                const hwPlan = planCompression(meta, targetMb, {
+                    codec: hwRoute.codec,
+                    tier: hwRoute.tier,
+                    canEncodeAac: reCaps.nativeAacEncode || reCaps.wasm,
+                    canDecodeAudio: true,
+                    hdr10HardwareSupported: reCaps.hevcHdr10.hardware,
+                    overrideSettings: hwCand,
+                });
+                state.route = hwRoute;
+                state.plan = hwPlan;
+                renderCapabilityBadges();
+                renderRouteBanner(hwRoute, hwPlan, reCaps);
+            });
         }
     }
 
@@ -561,6 +631,9 @@ export function initCompressor(): void {
 
         if (routeWarningsEl) {
             const warnings = [...route.warnings];
+            if (state.hwAdjustedNote) {
+                warnings.unshift(state.hwAdjustedNote);
+            }
             if (plan && plan.bpp > 0 && plan.bpp < MIN_BPP) {
                 warnings.push(
                     `Computed BPP (${plan.bpp.toFixed(4)}) is below ${MIN_BPP}; quality may degrade at this target size.`,
@@ -606,7 +679,7 @@ export function initCompressor(): void {
                 metadata.height,
                 metadata.fps,
             );
-            state.capabilities = await detectBrowserCapabilities({
+            const caps = await detectBrowserCapabilities({
                 width: metadata.width,
                 height: metadata.height,
                 fps: metadata.fps,
@@ -614,6 +687,28 @@ export function initCompressor(): void {
                 targetHeight: optimal.targetHeight,
                 targetFps: optimal.targetFps,
             });
+            state.capabilities = caps;
+            if (!state.codecUserSelected) {
+                const candidates = listOptimalCandidates(
+                    state.targetMb,
+                    metadata.durationS,
+                    metadata.width,
+                    metadata.height,
+                    metadata.fps,
+                );
+                if (!caps.hevc.hardware) {
+                    const av1Hw = caps.av1.hardware || (await findHardwareSupportedCandidate(candidates, 'av1')) !== null;
+                    const h264Hw = caps.h264.hardware || (await findHardwareSupportedCandidate(candidates, 'h264')) !== null;
+                    if (h264Hw) {
+                        state.codec = 'h264';
+                    } else if (av1Hw) {
+                        state.codec = 'av1';
+                    } else if (!caps.hevc.software && caps.h264.software) {
+                        state.codec = 'h264';
+                    }
+                    updateSelectionButtons();
+                }
+            }
             setNotice(probeStatusEl, null);
             renderSourceMetadata(metadata);
             renderCapabilityBadges();
@@ -811,6 +906,12 @@ export function initCompressor(): void {
                       canDecodeAudio: true,
                       hdr10HardwareSupported: caps.hevcHdr10.hardware,
                       safetyFactor: options.safetyFactor,
+                      overrideSettings: {
+                          targetWidth: state.plan.targetWidth,
+                          targetHeight: state.plan.targetHeight,
+                          targetFps: state.plan.targetFps,
+                          bpp: state.plan.bpp,
+                      },
                   })
                 : state.plan;
 
@@ -1063,12 +1164,21 @@ export function initCompressor(): void {
 
     codecHevcBtn?.addEventListener('click', () => {
         state.codec = 'hevc';
+        state.codecUserSelected = true;
         updateSelectionButtons();
         updatePlanAndRoute();
     });
 
     codecH264Btn?.addEventListener('click', () => {
         state.codec = 'h264';
+        state.codecUserSelected = true;
+        updateSelectionButtons();
+        updatePlanAndRoute();
+    });
+
+    codecAv1Btn?.addEventListener('click', () => {
+        state.codec = 'av1';
+        state.codecUserSelected = true;
         updateSelectionButtons();
         updatePlanAndRoute();
     });
@@ -1120,6 +1230,12 @@ export function initCompressor(): void {
     updateSelectionButtons();
     void Promise.all([detectBrowserCapabilities(), refreshCacheStatus()]).then(([caps]) => {
         state.capabilities = caps;
+        if (!state.codecUserSelected && !caps.hevc.hardware) {
+            if (caps.h264.hardware) state.codec = 'h264';
+            else if (caps.av1.hardware) state.codec = 'av1';
+            else if (!caps.hevc.software && caps.h264.software) state.codec = 'h264';
+            updateSelectionButtons();
+        }
         renderCapabilityBadges();
         updatePlanAndRoute();
     });

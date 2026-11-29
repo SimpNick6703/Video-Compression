@@ -1,5 +1,5 @@
 /** Target video codec family supported by the browser compressor. */
-export type CodecChoice = 'hevc' | 'h264';
+export type CodecChoice = 'hevc' | 'h264' | 'av1';
 
 /** Active execution tier selected for compression. */
 export type EngineTier = 'webcodecs-hw' | 'webcodecs-sw' | 'ffmpeg-wasm';
@@ -70,6 +70,7 @@ export type BrowserCapabilities = {
   h264: CodecCapability;
   hevc: CodecCapability;
   hevcHdr10: CodecCapability;
+  av1: CodecCapability;
   nativeAacEncode: boolean;
   fileSystemPicker: boolean;
   opfs: boolean;
@@ -95,6 +96,7 @@ export type ExecutionRoute = {
   requiredDownloads: RouteDownloadRequirement[];
   hevcHardwareAvailable: boolean;
   h264HardwareAvailable: boolean;
+  av1HardwareAvailable: boolean;
 };
 
 /** Live progress update emitted during probing, download, or encoding. */

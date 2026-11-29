@@ -80,6 +80,7 @@ export type CompressionPlanOptions = {
   allowWasm10Bit?: boolean;
   hdr10HardwareSupported?: boolean;
   safetyFactor?: number;
+  overrideSettings?: OptimalSettings;
 };
 
 /**
@@ -161,27 +162,25 @@ export function planAudio(
 }
 
 /**
- * Determine optimal resolution and frame rate based on the `MIN_BPP` floor.
- *
- * Ports `get_optimal_settings` from `videocompress/core.py`.
- * Never upscales resolution or frame rate, and prioritizes maintaining 60+ FPS
- * while maximizing pixel throughput above `MIN_BPP`.
+ * Enumerate valid resolution and frame-rate candidates in BPP priority order.
+ * First item matches `getOptimalSettings`; subsequent items step down resolution/FPS
+ * while still honoring `MIN_BPP` (falling back to the smallest config if none qualify).
  *
  * @example
- * getOptimalSettings(20, 180, 1920, 1080, 60)
+ * listOptimalCandidates(100, 47, 3840, 2160, 60)[0]
  */
-export function getOptimalSettings(
+export function listOptimalCandidates(
   targetMb: number,
   durationS: number,
   width: number,
   height: number,
   fps: number,
-): OptimalSettings {
+): OptimalSettings[] {
   if (width <= 0 || height <= 0 || durationS <= 0 || fps <= 0 || targetMb <= 0) {
     const safeH = Math.max(2, Math.trunc(height) || 720);
     const safeW = Math.max(2, Math.trunc(width) || 1280);
     const safeFps = fps > 0 ? fps : 30;
-    return { targetHeight: safeH, targetWidth: safeW, targetFps: safeFps, bpp: 0 };
+    return [{ targetHeight: safeH, targetWidth: safeW, targetFps: safeFps, bpp: 0 }];
   }
 
   const targetBits = targetMb * MB_TO_BITS;
@@ -225,34 +224,55 @@ export function getOptimalSettings(
     }
   }
 
-  let chosenHeight: number;
-  let chosenFps: number;
-
-  if (candidates.length > 0) {
-    candidates.sort((a, b) => {
-      if (b.fpsPriority !== a.fpsPriority) {
-        return b.fpsPriority - a.fpsPriority;
-      }
-      return b.pixelsPerSec - a.pixelsPerSec;
-    });
-    chosenHeight = candidates[0].height;
-    chosenFps = candidates[0].fps;
-  } else {
-    chosenHeight = validHeights[validHeights.length - 1];
-    chosenFps = validFps[validFps.length - 1];
+  if (candidates.length === 0) {
+    const chosenHeight = validHeights[validHeights.length - 1];
+    const chosenFps = validFps[validFps.length - 1];
+    const targetWidth =
+      chosenHeight === height ? width : toEvenDimension(chosenHeight * aspectRatio);
+    const actualPixelsPerSec = targetWidth * chosenHeight * chosenFps;
+    const bpp = actualPixelsPerSec > 0 ? targetBits / (durationS * actualPixelsPerSec) : 0;
+    return [{ targetHeight: chosenHeight, targetWidth, targetFps: chosenFps, bpp }];
   }
 
-  const targetWidth =
-    chosenHeight === height ? width : toEvenDimension(chosenHeight * aspectRatio);
-  const actualPixelsPerSec = targetWidth * chosenHeight * chosenFps;
-  const bpp = actualPixelsPerSec > 0 ? targetBits / (durationS * actualPixelsPerSec) : 0;
+  candidates.sort((a, b) => {
+    if (b.fpsPriority !== a.fpsPriority) {
+      return b.fpsPriority - a.fpsPriority;
+    }
+    return b.pixelsPerSec - a.pixelsPerSec;
+  });
 
-  return {
-    targetHeight: chosenHeight,
-    targetWidth,
-    targetFps: chosenFps,
-    bpp,
-  };
+  return candidates.map((c) => {
+    const targetWidth =
+      c.height === height ? width : toEvenDimension(c.height * aspectRatio);
+    const actualPixelsPerSec = targetWidth * c.height * c.fps;
+    const bpp = actualPixelsPerSec > 0 ? targetBits / (durationS * actualPixelsPerSec) : 0;
+    return {
+      targetHeight: c.height,
+      targetWidth,
+      targetFps: c.fps,
+      bpp,
+    };
+  });
+}
+
+/**
+ * Determine optimal resolution and frame rate based on the `MIN_BPP` floor.
+ *
+ * Ports `get_optimal_settings` from `videocompress/core.py`.
+ * Never upscales resolution or frame rate, and prioritizes maintaining 60+ FPS
+ * while maximizing pixel throughput above `MIN_BPP`.
+ *
+ * @example
+ * getOptimalSettings(20, 180, 1920, 1080, 60)
+ */
+export function getOptimalSettings(
+  targetMb: number,
+  durationS: number,
+  width: number,
+  height: number,
+  fps: number,
+): OptimalSettings {
+  return listOptimalCandidates(targetMb, durationS, width, height, fps)[0];
 }
 
 /**
@@ -315,13 +335,15 @@ export function planCompression(
       canDecodeSource: options.canDecodeAudio,
     },
   );
-  const optimal = getOptimalSettings(
-    safeTargetMb,
-    metadata.durationS,
-    metadata.width,
-    metadata.height,
-    metadata.fps,
-  );
+  const optimal =
+    options.overrideSettings ??
+    getOptimalSettings(
+      safeTargetMb,
+      metadata.durationS,
+      metadata.width,
+      metadata.height,
+      metadata.fps,
+    );
   const videoBitrateKbps = calculateVideoBitrate(
     safeTargetMb,
     metadata.durationS,

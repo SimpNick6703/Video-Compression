@@ -221,7 +221,7 @@
                         <!-- Codec Selection -->
                         <div>
                             <span class="vc-section-label">Output Codec</span>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3" role="group" aria-label="Output codec selection">
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" role="group" aria-label="Output codec selection">
                                 <button type="button" id="vc-codec-hevc" class="vc-choice-btn is-active" data-codec="hevc" aria-pressed="true">
                                     <div class="flex items-center justify-between w-full gap-2">
                                         <span class="font-mono font-bold text-sm">HEVC (H.265)</span>
@@ -235,6 +235,13 @@
                                         <span id="vc-codec-h264-badge" class="vc-badge vc-badge-muted">Probing...</span>
                                     </div>
                                     <span class="text-xs text-slate-400">Universal playback; always 8-bit SDR.</span>
+                                </button>
+                                <button type="button" id="vc-codec-av1" class="vc-choice-btn" data-codec="av1" aria-pressed="false">
+                                    <div class="flex items-center justify-between w-full gap-2">
+                                        <span class="font-mono font-bold text-sm">AV1</span>
+                                        <span id="vc-codec-av1-badge" class="vc-badge vc-badge-muted">Probing...</span>
+                                    </div>
+                                    <span class="text-xs text-slate-400">Best compression ratio on RTX 40 / modern GPUs.</span>
                                 </button>
                             </div>
                         </div>

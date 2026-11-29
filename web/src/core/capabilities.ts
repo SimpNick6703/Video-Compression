@@ -8,6 +8,7 @@ import type {
   HdrSource,
   RouteDownloadRequirement,
 } from './types.ts';
+import type { OptimalSettings } from './planner.ts';
 
 /** Default probe geometry used when no video plan dimensions are supplied. */
 export const DEFAULT_PROBE_WIDTH = 1920;
@@ -86,6 +87,7 @@ export type CapabilityProbeEnv = {
   VideoEncoder?: VideoEncoderStaticLike;
   AudioEncoder?: AudioEncoderStaticLike;
   showSaveFilePicker?: unknown;
+  isSecureContext?: boolean;
   WebAssembly?: {
     instantiate?: unknown;
   };
@@ -132,7 +134,7 @@ function resolveProbeGeometry(hint?: CapabilityProbeHint): ProbeGeometry {
 }
 
 function getCandidateCodecStrings(
-  profile: 'h264' | 'hevc-main' | 'hevc-main10',
+  profile: 'h264' | 'hevc-main' | 'hevc-main10' | 'av1',
   geometry: ProbeGeometry,
 ): readonly string[] {
   const highThroughput =
@@ -144,6 +146,14 @@ function getCandidateCodecStrings(
     return geometry.fps > 30
       ? ['avc1.64002a', 'avc1.4d002a', 'avc1.42002a']
       : ['avc1.640028', 'avc1.4d0028', 'avc1.42001f'];
+  }
+  if (profile === 'av1') {
+    if (highThroughput) {
+      return ['av01.0.12M.08', 'av01.0.09M.08', 'av01.0.08M.08'];
+    }
+    return geometry.fps > 30
+      ? ['av01.0.08M.08', 'av01.0.09M.08', 'av01.0.05M.08']
+      : ['av01.0.05M.08', 'av01.0.08M.08', 'av01.0.04M.08'];
   }
   if (profile === 'hevc-main') {
     return highThroughput
@@ -291,8 +301,42 @@ function getDefaultProbeEnv(): CapabilityProbeEnv {
     VideoEncoder: scope.VideoEncoder,
     AudioEncoder: scope.AudioEncoder,
     showSaveFilePicker: scope.showSaveFilePicker,
+    isSecureContext: scope.isSecureContext,
     WebAssembly: scope.WebAssembly,
   };
+}
+
+/**
+ * Find the highest-priority BPP candidate that supports WebCodecs hardware encoding
+ * for the selected codec (useful when browsers cap >1080p HW encode at 30 fps).
+ *
+ * @example
+ * const hwCandidate = await findHardwareSupportedCandidate(candidates, 'h264');
+ */
+export async function findHardwareSupportedCandidate(
+  candidates: readonly OptimalSettings[],
+  codec: CodecChoice,
+  env: CapabilityProbeEnv = getDefaultProbeEnv(),
+): Promise<OptimalSettings | null> {
+  const videoEncoder = env.VideoEncoder;
+  if (!videoEncoder || typeof videoEncoder.isConfigSupported !== 'function') {
+    return null;
+  }
+  const profile = codec === 'hevc' ? 'hevc-main' : codec === 'av1' ? 'av1' : 'h264';
+  for (const candidate of candidates) {
+    const geometry: ProbeGeometry = {
+      width: normalizeProbeDimension(candidate.targetWidth, DEFAULT_PROBE_WIDTH),
+      height: normalizeProbeDimension(candidate.targetHeight, DEFAULT_PROBE_HEIGHT),
+      fps: candidate.targetFps > 0 ? candidate.targetFps : DEFAULT_PROBE_FPS,
+    };
+    const strings = getCandidateCodecStrings(profile, geometry);
+    for (const codecStr of strings) {
+      if (await isVideoConfigSupported(videoEncoder, codecStr, geometry, 'prefer-hardware')) {
+        return candidate;
+      }
+    }
+  }
+  return null;
 }
 
 /**
@@ -311,7 +355,7 @@ export async function detectBrowserCapabilities(
     typeof env.VideoEncoder !== 'undefined' &&
     typeof env.VideoEncoder.isConfigSupported === 'function';
 
-  const [gpuInfo, h264, hevc, hevcHdr10, nativeAacEncode] = await Promise.all([
+  const [gpuInfo, h264, hevc, hevcHdr10, av1, nativeAacEncode] = await Promise.all([
     probeWebGpu(env.navigator?.gpu),
     probeCodecCapability(
       env.VideoEncoder,
@@ -329,6 +373,12 @@ export async function detectBrowserCapabilities(
       env.VideoEncoder,
       'HEVC Main10',
       getCandidateCodecStrings('hevc-main10', geometry),
+      geometry,
+    ),
+    probeCodecCapability(
+      env.VideoEncoder,
+      'AV1 Main',
+      getCandidateCodecStrings('av1', geometry),
       geometry,
     ),
     probeNativeAacEncode(env.AudioEncoder),
@@ -349,6 +399,7 @@ export async function detectBrowserCapabilities(
     h264,
     hevc,
     hevcHdr10,
+    av1,
     nativeAacEncode,
     fileSystemPicker,
     opfs,
@@ -380,9 +431,20 @@ export function resolveExecutionRoute(
 ): ExecutionRoute {
   const codec = options.codec;
   const preference = options.enginePreference ?? 'auto';
-  const selectedCap = codec === 'hevc' ? capabilities.hevc : capabilities.h264;
+  const selectedCap =
+    codec === 'hevc'
+      ? capabilities.hevc
+      : codec === 'av1'
+        ? capabilities.av1
+        : capabilities.h264;
   const warnings: string[] = [];
   const requiredDownloads: RouteDownloadRequirement[] = [];
+
+  if (typeof globalThis.isSecureContext === 'boolean' && !globalThis.isSecureContext) {
+    warnings.push(
+      'Insecure HTTP origin detected: browsers block WebCodecs, WebGPU, Cache Storage, and OPFS outside HTTPS or localhost.',
+    );
+  }
 
   let tier: EngineTier;
 
@@ -393,7 +455,7 @@ export function resolveExecutionRoute(
   } else if (capabilities.webCodecs && selectedCap.software) {
     tier = 'webcodecs-sw';
     warnings.push(
-      `${codec.toUpperCase()} hardware encoding is unavailable; using Tier 2 WebCodecs software encoder.`,
+      `${codec.toUpperCase()} hardware encoding is unavailable at this geometry; using Tier 2 WebCodecs software encoder.`,
     );
   } else {
     tier = 'ffmpeg-wasm';
@@ -407,6 +469,9 @@ export function resolveExecutionRoute(
   }
 
   if (tier === 'ffmpeg-wasm') {
+    if (codec === 'av1') {
+      warnings.push('FFmpeg WASM minimal core does not include SVT-AV1; encoding will use libx265/HEVC instead.');
+    }
     if (!capabilities.wasm) {
       warnings.push('WebAssembly is unavailable in this browser; FFmpeg WASM cannot execute.');
     }
@@ -421,17 +486,17 @@ export function resolveExecutionRoute(
     requiredDownloads.push({
       id: 'ffmpeg-wasm',
       label: 'FFmpeg WASM Core (Single-Thread)',
-      version: '0.12.9',
-      sizeMb: 31.2,
+      version: '0.12.10',
+      sizeMb: 30.85,
       cached: Boolean(options.cacheStatus?.['ffmpeg-wasm']),
-      url: 'https://unpkg.com/@ffmpeg/core@0.12.9/dist/esm/ffmpeg-core.wasm',
+      url: 'https://unpkg.com/@ffmpeg/core@0.12.10/dist/esm/ffmpeg-core.wasm',
     });
   } else if (options.reencodeAudio && !capabilities.nativeAacEncode) {
     requiredDownloads.push({
       id: 'aac-wasm',
       label: 'Mediabunny AAC Encoder (WASM)',
       version: '1.66.5',
-      sizeMb: 1.1,
+      sizeMb: 1.08,
       cached: Boolean(options.cacheStatus?.['aac-wasm']),
       url: '@mediabunny/aac-encoder',
     });
@@ -481,5 +546,6 @@ export function resolveExecutionRoute(
     requiredDownloads,
     hevcHardwareAvailable: capabilities.hevc.hardware,
     h264HardwareAvailable: capabilities.h264.hardware,
+    av1HardwareAvailable: capabilities.av1.hardware,
   };
 }

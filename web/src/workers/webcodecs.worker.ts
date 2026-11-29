@@ -250,7 +250,7 @@ async function runWebCodecsJob(req: WorkerStartRequest): Promise<void> {
     }
 
     const videoOptions: ConversionVideoOptions = {
-      codec: codec === 'hevc' ? 'hevc' : 'avc',
+      codec: codec === 'hevc' ? 'hevc' : codec === 'av1' ? 'av1' : 'avc',
       quality: new Quality({
         bitrate: Math.max(100, plan.videoBitrateKbps) * 1000,
         bitrateMode: req.bitrateMode ?? 'variable',

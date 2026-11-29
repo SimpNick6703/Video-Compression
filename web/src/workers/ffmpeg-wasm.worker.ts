@@ -1,4 +1,3 @@
-import { FFmpeg, FFFSType } from '@ffmpeg/ffmpeg';
 import type {
   CodecChoice,
   CompressionResult,
@@ -8,6 +7,26 @@ import type {
 } from '../core/types.ts';
 import { createCachedBlobUrls, ensureWasmCached } from '../wasm/cache.ts';
 import type { WorkerRequest, WorkerResponse, WorkerStartRequest } from './webcodecs.worker.ts';
+
+type FfmpegCoreInstance = {
+  ret: number;
+  setLogger: (cb: (data: { type: string; message: string }) => void) => void;
+  setProgress: (cb: (data: { progress: number; time: number }) => void) => void;
+  exec: (...args: string[]) => void;
+  reset: () => void;
+  FS: {
+    mkdir: (path: string) => void;
+    mount: (fs: unknown, options: { files: File[] }, mountPoint: string) => void;
+    unmount: (mountPoint: string) => void;
+    readFile: (path: string) => Uint8Array;
+    unlink: (path: string) => void;
+    filesystems: {
+      WORKERFS: unknown;
+    };
+  };
+};
+
+type CreateFfmpegCoreFn = (options: { mainScriptUrlOrBlob: string }) => Promise<FfmpegCoreInstance>;
 
 type WorkerScopeLike = {
   postMessage: (message: WorkerResponse) => void;
@@ -23,7 +42,6 @@ const MOUNT_DIR = '/in';
 const PROGRESS_THROTTLE_MS = 150;
 
 let activeJobId: string | null = null;
-let activeFfmpeg: FFmpeg | null = null;
 let cancelRequested = false;
 
 function post(msg: WorkerResponse): void {
@@ -68,8 +86,9 @@ function buildFfmpegArgs(
   codec: CodecChoice,
   bitrateMode: 'variable' | 'constant',
 ): string[] {
-  const encoder = codec === 'hevc' ? 'libx265' : 'libx264';
-  const tag = codec === 'hevc' ? 'hvc1' : 'avc1';
+  const effectiveCodec: 'hevc' | 'h264' = codec === 'h264' ? 'h264' : 'hevc';
+  const encoder = effectiveCodec === 'hevc' ? 'libx265' : 'libx264';
+  const tag = effectiveCodec === 'hevc' ? 'hvc1' : 'avc1';
 
   const filters: string[] = [];
   if (metadata.fps > 0 && plan.targetFps < metadata.fps - 0.5) {
@@ -175,8 +194,7 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
     });
   }
 
-  const ffmpeg = new FFmpeg();
-  activeFfmpeg = ffmpeg;
+  let core: FfmpegCoreInstance | null = null;
   let revokeUrls: (() => void) | null = null;
   let mounted = false;
   const outPath = `vc-out-${jobId}.mp4`;
@@ -233,21 +251,33 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
       },
     });
 
-    await ffmpeg.load({ coreURL, wasmURL });
+    const coreModule = (await import(/* @vite-ignore */ coreURL)) as { default?: CreateFfmpegCoreFn };
+    const createFFmpegCore = coreModule.default;
+    if (typeof createFFmpegCore !== 'function') {
+      throw new Error('FFmpeg WASM core module did not export createFFmpegCore.');
+    }
+    const encodedHash = btoa(JSON.stringify({ wasmURL, workerURL: coreURL }));
+    core = await createFFmpegCore({
+      mainScriptUrlOrBlob: `${coreURL}#${encodedHash}`,
+    });
 
     if (cancelRequested) {
       post({ type: 'cancelled', jobId });
       return;
     }
 
-    await ffmpeg.createDir(MOUNT_DIR).catch(() => {});
-    await ffmpeg.mount(FFFSType.WORKERFS, { files: [file] }, MOUNT_DIR);
+    try {
+      core.FS.mkdir(MOUNT_DIR);
+    } catch {
+      // Directory may already exist
+    }
+    core.FS.mount(core.FS.filesystems.WORKERFS, { files: [file] }, MOUNT_DIR);
     mounted = true;
 
     let latestFps = 0;
     const recentLogs: string[] = [];
 
-    ffmpeg.on('log', ({ message }) => {
+    core.setLogger(({ message }) => {
       if (message) {
         recentLogs.push(message);
         if (recentLogs.length > 25) {
@@ -260,7 +290,7 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
       }
     });
 
-    ffmpeg.on('progress', ({ progress, time }) => {
+    core.setProgress(({ progress, time }) => {
       const now = performance.now();
       if (now - lastProgressAt < PROGRESS_THROTTLE_MS && progress < 1) {
         return;
@@ -299,7 +329,9 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
       req.bitrateMode ?? 'variable',
     );
 
-    const exitCode = await ffmpeg.exec(args);
+    core.exec('-nostdin', '-y', ...args);
+    const exitCode = core.ret;
+    core.reset();
     if (cancelRequested) {
       post({ type: 'cancelled', jobId });
       return;
@@ -309,8 +341,7 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
       throw new Error(`FFmpeg WASM exited with code ${exitCode}${tail ? `: ${tail}` : ''}`);
     }
 
-    const fileData = await ffmpeg.readFile(outPath);
-    const bytes = fileData instanceof Uint8Array ? fileData : new TextEncoder().encode(fileData);
+    const bytes = core.FS.readFile(outPath);
     const copiedBytes = new Uint8Array(bytes.byteLength);
     copiedBytes.set(bytes);
     const outputBlob = new Blob([copiedBytes.buffer], { type: 'video/mp4' });
@@ -341,7 +372,7 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
       elapsedMs,
       avgFps: Math.round(avgFps * 10) / 10,
       tierUsed: 'ffmpeg-wasm',
-      codecUsed: codec,
+      codecUsed: codec === 'h264' ? 'h264' : 'hevc',
       hdrHandlingUsed: plan.hdrHandling,
       targetMet: outputBytes <= targetBytes,
       overshootBytes: Math.max(0, outputBytes - targetBytes),
@@ -356,13 +387,19 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
     const message = err instanceof Error ? err.message : String(err);
     post({ type: 'error', jobId, message });
   } finally {
-    await ffmpeg.deleteFile(outPath).catch(() => {});
-    if (mounted) {
-      await ffmpeg.unmount(MOUNT_DIR).catch(() => {});
+    try {
+      core?.FS.unlink(outPath);
+    } catch {
+      // Ignore cleanup errors
     }
-    ffmpeg.terminate();
+    if (mounted) {
+      try {
+        core?.FS.unmount(MOUNT_DIR);
+      } catch {
+        // Ignore unmount errors
+      }
+    }
     revokeUrls?.();
-    activeFfmpeg = null;
     activeJobId = null;
   }
 }
@@ -372,7 +409,6 @@ workerScope.addEventListener('message', (event: MessageEvent<WorkerRequest>) => 
   if (data.type === 'cancel') {
     if (!data.jobId || data.jobId === activeJobId) {
       cancelRequested = true;
-      activeFfmpeg?.terminate();
     }
     return;
   }
