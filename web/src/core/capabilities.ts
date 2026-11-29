@@ -99,7 +99,6 @@ export type CapabilityProbeEnv = {
   };
   VideoEncoder?: VideoEncoderStaticLike;
   AudioEncoder?: AudioEncoderStaticLike;
-  showSaveFilePicker?: unknown;
   isSecureContext?: boolean;
   WebAssembly?: {
     instantiate?: unknown;
@@ -359,7 +358,6 @@ function getDefaultProbeEnv(): CapabilityProbeEnv {
     navigator: scope.navigator,
     VideoEncoder: scope.VideoEncoder,
     AudioEncoder: scope.AudioEncoder,
-    showSaveFilePicker: scope.showSaveFilePicker,
     isSecureContext: scope.isSecureContext,
     WebAssembly: scope.WebAssembly,
   };
@@ -550,7 +548,6 @@ export async function detectBrowserCapabilities(
     probeNativeAacEncode(env.AudioEncoder),
   ]);
 
-  const fileSystemPicker = typeof env.showSaveFilePicker === 'function';
   const opfs = typeof env.navigator?.storage?.getDirectory === 'function';
   const wasm =
     typeof env.WebAssembly === 'object' &&
@@ -567,7 +564,6 @@ export async function detectBrowserCapabilities(
     hevcHdr10,
     av1,
     nativeAacEncode,
-    fileSystemPicker,
     opfs,
     wasm,
   };

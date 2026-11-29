@@ -72,7 +72,6 @@ export type BrowserCapabilities = {
   hevcHdr10: CodecCapability;
   av1: CodecCapability;
   nativeAacEncode: boolean;
-  fileSystemPicker: boolean;
   opfs: boolean;
   wasm: boolean;
 };
@@ -112,7 +111,6 @@ export type CompressionProgress = {
 /** Final outcome and metrics from a completed compression job. */
 export type CompressionResult = {
   outputBlob: Blob | null;
-  savedToDisk: boolean;
   outputFileName: string;
   outputBytes: number;
   elapsedMs: number;

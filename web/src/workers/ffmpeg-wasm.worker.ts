@@ -1,3 +1,4 @@
+import { formatOutputFileName } from '../core/planner.ts';
 import type {
   CodecChoice,
   CompressionResult,
@@ -46,13 +47,6 @@ let cancelRequested = false;
 
 function post(msg: WorkerResponse): void {
   workerScope.postMessage(msg);
-}
-
-function buildOutputFileName(inputName: string, targetMb: number): string {
-  const dotIdx = inputName.lastIndexOf('.');
-  const base = dotIdx > 0 ? inputName.slice(0, dotIdx) : inputName;
-  const tag = Number.isInteger(targetMb) ? String(targetMb) : targetMb.toFixed(1);
-  return `${base}_${tag}MB.mp4`;
 }
 
 function buildTonemapFilters(hdr: HdrSource): string[] {
@@ -346,26 +340,6 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
     copiedBytes.set(bytes);
     const outputBlob = new Blob([copiedBytes.buffer], { type: 'video/mp4' });
 
-    let savedToDisk = false;
-    let directWritable = req.saveWritable;
-    if (!directWritable && req.saveFileHandle) {
-      try {
-        directWritable = await req.saveFileHandle.createWritable();
-      } catch {
-        directWritable = undefined;
-      }
-    }
-    if (directWritable) {
-      const writer = directWritable.getWriter();
-      try {
-        await writer.write({ type: 'write', data: copiedBytes, position: 0 });
-        await writer.close();
-        savedToDisk = true;
-      } catch {
-        await writer.abort().catch(() => {});
-      }
-    }
-
     const elapsedMs = performance.now() - startTime;
     const outputBytes = outputBlob.size;
     const targetBytes = Math.floor(plan.targetMb * 1024 * 1024);
@@ -373,9 +347,8 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
     const avgFps = elapsedMs > 0 && totalFrames > 0 ? totalFrames / (elapsedMs / 1000) : latestFps;
 
     const result: CompressionResult = {
-      outputBlob: savedToDisk ? null : outputBlob,
-      savedToDisk,
-      outputFileName: buildOutputFileName(file.name, plan.targetMb),
+      outputBlob,
+      outputFileName: formatOutputFileName(file.name, plan.targetMb),
       outputBytes,
       elapsedMs,
       avgFps: Math.round(avgFps * 10) / 10,

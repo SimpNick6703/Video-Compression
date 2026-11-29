@@ -20,7 +20,7 @@ import {
   type VideoEncodingConfig,
 } from 'mediabunny';
 import { negotiateEncoderConfig } from '../core/capabilities.ts';
-import { BITRATE_SAFETY_FACTOR } from '../core/planner.ts';
+import { BITRATE_SAFETY_FACTOR, formatOutputFileName } from '../core/planner.ts';
 import {
   QuantizerController,
   computeKeyFrameInterval,
@@ -38,10 +38,6 @@ import type {
 } from '../core/types.ts';
 import { createFrameProcessor, type FrameProcessor } from '../gpu/webgpu-processor.ts';
 
-export type WorkerFileHandleLike = {
-  createWritable: () => Promise<WritableStream<StreamTargetChunk>>;
-};
-
 export type WorkerStartRequest = {
   type: 'start';
   jobId: string;
@@ -53,8 +49,6 @@ export type WorkerStartRequest = {
   enginePreference?: EnginePreference;
   bitrateMode?: 'variable' | 'constant';
   safetyFactor?: number;
-  saveFileHandle?: WorkerFileHandleLike;
-  saveWritable?: WritableStream<StreamTargetChunk>;
   ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
   nativeAacEncode?: boolean;
 };
@@ -103,13 +97,6 @@ let cancelRequested = false;
 
 function post(msg: WorkerResponse): void {
   workerScope.postMessage(msg);
-}
-
-function buildOutputFileName(inputName: string, targetMb: number): string {
-  const dotIdx = inputName.lastIndexOf('.');
-  const base = dotIdx > 0 ? inputName.slice(0, dotIdx) : inputName;
-  const tag = Number.isInteger(targetMb) ? String(targetMb) : targetMb.toFixed(1);
-  return `${base}_${tag}MB.mp4`;
 }
 
 function toMediabunnyVideoCodec(codec: CodecChoice): VideoCodec {
@@ -215,29 +202,11 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
   const outputFormat = new Mp4OutputFormat({ fastStart });
 
   let target: Target;
-  let savedToDisk = false;
   let getOutputBlob: (() => Promise<Blob | null>) | null = null;
   let cleanupTarget: (() => Promise<void>) | null = null;
   let maxBytesWritten = 0;
 
-  let directWritable = pass.passIndex === 1 ? req.saveWritable : undefined;
-  if (!directWritable && req.saveFileHandle) {
-    try {
-      directWritable = await req.saveFileHandle.createWritable();
-    } catch {
-      directWritable = undefined;
-    }
-  }
-
-  if (directWritable) {
-    const writableRef = directWritable;
-    target = new StreamTarget(writableRef, { chunked: true });
-    savedToDisk = true;
-    getOutputBlob = async () => null;
-    cleanupTarget = async () => {
-      await writableRef.abort().catch(() => {});
-    };
-  } else if (plan.targetMb <= 150) {
+  if (plan.targetMb <= 150) {
     const bufferTarget = new BufferTarget();
     target = bufferTarget;
     getOutputBlob = async () =>
@@ -568,8 +537,7 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
 
     const result: CompressionResult = {
       outputBlob,
-      savedToDisk,
-      outputFileName: buildOutputFileName(file.name, plan.targetMb),
+      outputFileName: formatOutputFileName(file.name, plan.targetMb),
       outputBytes,
       elapsedMs,
       avgFps: Math.round(avgFps * 10) / 10,
@@ -629,7 +597,6 @@ async function runWebCodecsJob(req: WorkerStartRequest): Promise<void> {
     return;
   }
 
-  const canRetryStream = !req.saveWritable || Boolean(req.saveFileHandle);
   const initialMode = req.bitrateMode ?? 'variable';
   const allowQuantizerOnPass1 = initialMode === 'variable' && req.safetyFactor === undefined;
 
@@ -639,7 +606,7 @@ async function runWebCodecsJob(req: WorkerStartRequest): Promise<void> {
       bitrateMultiplier: 1,
       bitrateMode: initialMode,
       allowQuantizer: allowQuantizerOnPass1,
-      enableBailout: canRetryStream && initialMode !== 'constant',
+      enableBailout: initialMode !== 'constant',
     });
 
     if (pass1.status === 'cancelled') {

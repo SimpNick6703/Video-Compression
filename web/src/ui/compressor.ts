@@ -37,33 +37,11 @@ import {
     inspectWasmDownloads,
     listCachedWasm,
 } from '../wasm/cache.ts';
-
-type WorkerStartRequest = {
-    type: 'start';
-    jobId: string;
-    file: File;
-    metadata: VideoMetadata;
-    plan: OptimalPlan;
-    codec: CodecChoice;
-    tier: EngineTier;
-    enginePreference?: EnginePreference;
-    bitrateMode?: 'variable' | 'constant';
-    safetyFactor?: number;
-    ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
-    nativeAacEncode?: boolean;
-};
-
-type WorkerCancelRequest = {
-    type: 'cancel';
-    jobId?: string;
-};
-
-type WorkerResponseMessage =
-    | { type: 'progress'; jobId: string; progress: CompressionProgress }
-    | { type: 'warning'; jobId: string; message: string }
-    | { type: 'done'; jobId: string; result: CompressionResult }
-    | { type: 'cancelled'; jobId: string }
-    | { type: 'error'; jobId: string; message: string };
+import type {
+    WorkerCancelRequest,
+    WorkerResponse,
+    WorkerStartRequest,
+} from '../workers/webcodecs.worker.ts';
 
 interface CompressorState {
     file: File | null;
@@ -473,8 +451,6 @@ export function initCompressor(): void {
 
         const targetMb = Math.max(1, state.targetMb);
         state.hwAdjustedNote = null;
-        let chosenOverride: OptimalSettings | undefined;
-        let effectiveCaps = caps;
 
         const candidates = listOptimalCandidates(
             targetMb,
@@ -496,31 +472,36 @@ export function initCompressor(): void {
                   ? caps.av1
                   : caps.h264;
 
-        // Synchronous fallback note will be refined by async HW geometry probe if needed
-        const route = resolveExecutionRoute(effectiveCaps, {
-            codec: state.codec,
-            enginePreference: state.enginePreference,
-            reencodeAudio: audio.reencodeAudio,
-            hdr: meta.hdr,
-            targetHeight: topOptimal.targetHeight,
-            srcHeight: meta.height,
-            cacheStatus: state.cacheMap,
-            fileSizeBytes: meta.fileSizeBytes,
-        });
+        const applyResolvedRoute = (
+            capsForRoute: BrowserCapabilities,
+            overrideSettings?: OptimalSettings,
+        ): { route: ExecutionRoute; plan: OptimalPlan } => {
+            const nextRoute = resolveExecutionRoute(capsForRoute, {
+                codec: state.codec,
+                enginePreference: state.enginePreference,
+                reencodeAudio: audio.reencodeAudio,
+                hdr: meta.hdr,
+                targetHeight: overrideSettings?.targetHeight ?? topOptimal.targetHeight,
+                srcHeight: meta.height,
+                cacheStatus: state.cacheMap,
+                fileSizeBytes: meta.fileSizeBytes,
+            });
+            const nextPlan = planCompression(meta, targetMb, {
+                codec: nextRoute.codec,
+                tier: nextRoute.tier,
+                canEncodeAac: capsForRoute.nativeAacEncode || capsForRoute.wasm,
+                canDecodeAudio: true,
+                hdr10HardwareSupported: capsForRoute.hevcHdr10.hardware,
+                overrideSettings,
+            });
+            state.capabilities = capsForRoute;
+            state.route = nextRoute;
+            state.plan = nextPlan;
+            renderRouteBanner(nextRoute, nextPlan, capsForRoute);
+            return { route: nextRoute, plan: nextPlan };
+        };
 
-        const plan = planCompression(meta, targetMb, {
-            codec: route.codec,
-            tier: route.tier,
-            canEncodeAac: caps.nativeAacEncode || caps.wasm,
-            canDecodeAudio: true,
-            hdr10HardwareSupported: caps.hevcHdr10.hardware,
-            overrideSettings: chosenOverride,
-        });
-
-        state.route = route;
-        state.plan = plan;
-
-        renderRouteBanner(route, plan, caps);
+        const { route, plan } = applyResolvedRoute(caps);
 
         if (withinTargetNotice && withinTargetText) {
             if (plan.alreadyWithinTarget) {
@@ -538,7 +519,7 @@ export function initCompressor(): void {
         }
 
         const planBitrateBps = Math.max(4_000_000, plan.videoBitrateKbps * 1000);
-        const probeKey = `${meta.width}x${meta.height}->${topOptimal.targetWidth}x${topOptimal.targetHeight}@${Math.round(topOptimal.targetFps)}:${state.codec}:${Math.round(planBitrateBps / 1_000_000)}`;
+        const probeKey = `${meta.width}x${meta.height}->${topOptimal.targetWidth}x${topOptimal.targetHeight}@${Math.round(topOptimal.targetFps)}:${Math.round(planBitrateBps / 1_000_000)}`;
         const needsGeometryReprobe = state.lastProbeKey !== probeKey;
 
         if (state.enginePreference === 'auto' && (needsGeometryReprobe || (!selectedCap.hardware && candidates.length > 1))) {
@@ -572,29 +553,8 @@ export function initCompressor(): void {
                                 : null;
                         if (hwCodecForTop && hwCodecForTop !== state.codec) {
                             state.codec = hwCodecForTop;
-                            state.capabilities = probedCaps;
                             updateSelectionButtons();
-                            const autoRoute = resolveExecutionRoute(probedCaps, {
-                                codec: state.codec,
-                                enginePreference: state.enginePreference,
-                                reencodeAudio: audio.reencodeAudio,
-                                hdr: meta.hdr,
-                                targetHeight: topOptimal.targetHeight,
-                                srcHeight: meta.height,
-                                cacheStatus: state.cacheMap,
-                                fileSizeBytes: meta.fileSizeBytes,
-                            });
-                            const autoPlan = planCompression(meta, targetMb, {
-                                codec: autoRoute.codec,
-                                tier: autoRoute.tier,
-                                canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
-                                canDecodeAudio: true,
-                                hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
-                            });
-                            state.route = autoRoute;
-                            state.plan = autoPlan;
-                            renderCapabilityBadges();
-                            renderRouteBanner(autoRoute, autoPlan, probedCaps);
+                            applyResolvedRoute(probedCaps);
                             return;
                         }
                     }
@@ -610,7 +570,6 @@ export function initCompressor(): void {
                             : null;
                     if (seq !== state.probeSeq || state.metadata !== meta || state.targetMb !== targetMb) return;
                     if (!hwCand) {
-                        state.capabilities = probedCaps;
                         const gpuAlts: string[] = [];
                         if (state.codec !== 'hevc' && probedCaps.hevc.hardware) gpuAlts.push('HEVC');
                         if (state.codec !== 'av1' && probedCaps.av1.hardware) gpuAlts.push('AV1');
@@ -621,27 +580,7 @@ export function initCompressor(): void {
                                 `${topOptimal.targetWidth}x${topOptimal.targetHeight}; keeping original resolution via WebCodecs SW ` +
                                 `(switch codec to ${gpuAlts.join(' or ')} for GPU hardware speed).`;
                         }
-                        const freshRoute = resolveExecutionRoute(probedCaps, {
-                            codec: state.codec,
-                            enginePreference: state.enginePreference,
-                            reencodeAudio: audio.reencodeAudio,
-                            hdr: meta.hdr,
-                            targetHeight: topOptimal.targetHeight,
-                            srcHeight: meta.height,
-                            cacheStatus: state.cacheMap,
-                            fileSizeBytes: meta.fileSizeBytes,
-                        });
-                        const freshPlan = planCompression(meta, targetMb, {
-                            codec: freshRoute.codec,
-                            tier: freshRoute.tier,
-                            canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
-                            canDecodeAudio: true,
-                            hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
-                        });
-                        state.route = freshRoute;
-                        state.plan = freshPlan;
-                        renderCapabilityBadges();
-                        renderRouteBanner(freshRoute, freshPlan, probedCaps);
+                        applyResolvedRoute(probedCaps);
                         return;
                     }
                     const reCaps = await detectBrowserCapabilities({
@@ -654,56 +593,13 @@ export function initCompressor(): void {
                         bitrateBps: planBitrateBps,
                     });
                     if (seq !== state.probeSeq || state.metadata !== meta || state.targetMb !== targetMb) return;
-                    state.capabilities = reCaps;
                     state.hwAdjustedNote =
                         `Adjusted target from ${topOptimal.targetWidth}x${topOptimal.targetHeight} @ ${Math.round(topOptimal.targetFps)} fps to ` +
                         `${hwCand.targetWidth}x${hwCand.targetHeight} @ ${Math.round(hwCand.targetFps)} fps to enable GPU hardware encode (Tier 1 HW).`;
-                    const hwRoute = resolveExecutionRoute(reCaps, {
-                        codec: state.codec,
-                        enginePreference: state.enginePreference,
-                        reencodeAudio: audio.reencodeAudio,
-                        hdr: meta.hdr,
-                        targetHeight: hwCand.targetHeight,
-                        srcHeight: meta.height,
-                        cacheStatus: state.cacheMap,
-                        fileSizeBytes: meta.fileSizeBytes,
-                    });
-                    const hwPlan = planCompression(meta, targetMb, {
-                        codec: hwRoute.codec,
-                        tier: hwRoute.tier,
-                        canEncodeAac: reCaps.nativeAacEncode || reCaps.wasm,
-                        canDecodeAudio: true,
-                        hdr10HardwareSupported: reCaps.hevcHdr10.hardware,
-                        overrideSettings: hwCand,
-                    });
-                    state.route = hwRoute;
-                    state.plan = hwPlan;
-                    renderCapabilityBadges();
-                    renderRouteBanner(hwRoute, hwPlan, reCaps);
+                    applyResolvedRoute(reCaps, hwCand);
                     return;
                 }
-                state.capabilities = probedCaps;
-                const resolvedRoute = resolveExecutionRoute(probedCaps, {
-                    codec: state.codec,
-                    enginePreference: state.enginePreference,
-                    reencodeAudio: audio.reencodeAudio,
-                    hdr: meta.hdr,
-                    targetHeight: topOptimal.targetHeight,
-                    srcHeight: meta.height,
-                    cacheStatus: state.cacheMap,
-                    fileSizeBytes: meta.fileSizeBytes,
-                });
-                const resolvedPlan = planCompression(meta, targetMb, {
-                    codec: resolvedRoute.codec,
-                    tier: resolvedRoute.tier,
-                    canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
-                    canDecodeAudio: true,
-                    hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
-                });
-                state.route = resolvedRoute;
-                state.plan = resolvedPlan;
-                renderCapabilityBadges();
-                renderRouteBanner(resolvedRoute, resolvedPlan, probedCaps);
+                applyResolvedRoute(probedCaps);
             })();
         }
     }
@@ -1153,7 +1049,7 @@ export function initCompressor(): void {
                 void refreshCacheStatus();
             };
 
-            worker.addEventListener('message', (evt: MessageEvent<WorkerResponseMessage>) => {
+            worker.addEventListener('message', (evt: MessageEvent<WorkerResponse>) => {
                 const msg = evt.data;
                 if (!msg || msg.jobId !== jobId) return;
 

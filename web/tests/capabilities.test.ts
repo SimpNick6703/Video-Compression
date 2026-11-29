@@ -27,7 +27,6 @@ function makeEnv(overrides: {
   av1Sw?: boolean;
   noWebCodecs?: boolean;
   nativeAac?: boolean;
-  filePicker?: boolean;
   opfs?: boolean;
   wasm?: boolean;
 } = {}): CapabilityProbeEnv {
@@ -85,7 +84,6 @@ function makeEnv(overrides: {
       : {
           isConfigSupported: async () => ({ supported: overrides.nativeAac ?? true }),
         },
-    showSaveFilePicker: overrides.filePicker === false ? undefined : () => undefined,
     WebAssembly: overrides.wasm === false ? undefined : { instantiate: () => undefined },
   };
 }
@@ -106,7 +104,6 @@ describe('detectBrowserCapabilities', () => {
     assert.equal(caps.hevc.hardware, true);
     assert.equal(caps.hevcHdr10.hardware, true);
     assert.equal(caps.nativeAacEncode, true);
-    assert.equal(caps.fileSystemPicker, true);
     assert.equal(caps.opfs, true);
     assert.equal(caps.wasm, true);
   });
@@ -132,7 +129,6 @@ describe('detectBrowserCapabilities', () => {
       makeEnv({
         gpuThrows: true,
         noWebCodecs: true,
-        filePicker: false,
         opfs: false,
         wasm: false,
       }),
@@ -145,7 +141,6 @@ describe('detectBrowserCapabilities', () => {
     assert.equal(caps.hevc.supported, false);
     assert.equal(caps.hevcHdr10.supported, false);
     assert.equal(caps.nativeAacEncode, false);
-    assert.equal(caps.fileSystemPicker, false);
     assert.equal(caps.opfs, false);
     assert.equal(caps.wasm, false);
   });
@@ -186,7 +181,6 @@ describe('resolveExecutionRoute', () => {
       reason: 'AV1 Main supported in hardware and software.',
     },
     nativeAacEncode: true,
-    fileSystemPicker: true,
     opfs: true,
     wasm: true,
   };
@@ -249,7 +243,6 @@ describe('resolveExecutionRoute', () => {
         codecString: 'hvc1.2.4.L123.90',
         reason: 'HEVC Main10 encoding is unavailable in WebCodecs.',
       },
-      fileSystemPicker: false,
     };
 
     const route = resolveExecutionRoute(firefoxCaps, {
