@@ -38,23 +38,6 @@ import {
     listCachedWasm,
 } from '../wasm/cache.ts';
 
-interface SaveFilePickerOptions {
-    suggestedName?: string;
-    types?: Array<{
-        description?: string;
-        accept: Record<string, string[]>;
-    }>;
-}
-
-interface FileSystemFileHandleLike {
-    createWritable: () => Promise<WritableStream<unknown>>;
-    getFile?: () => Promise<File>;
-}
-
-interface WindowWithFilePicker extends Window {
-    showSaveFilePicker?: (options?: SaveFilePickerOptions) => Promise<FileSystemFileHandleLike>;
-}
-
 type WorkerStartRequest = {
     type: 'start';
     jobId: string;
@@ -65,8 +48,6 @@ type WorkerStartRequest = {
     tier: EngineTier;
     bitrateMode?: 'variable' | 'constant';
     safetyFactor?: number;
-    saveFileHandle?: FileSystemFileHandleLike;
-    saveWritable?: WritableStream<unknown>;
     ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
     nativeAacEncode?: boolean;
 };
@@ -103,8 +84,6 @@ interface CompressorState {
     activeBlobUrlCleanup: (() => void) | null;
     previewObjectUrl: string | null;
     origObjectUrl: string | null;
-    diskCompObjectUrl: string | null;
-    lastSavedHandle: FileSystemFileHandleLike | null;
     lastCompletedPlan: OptimalPlan | null;
     lastResult: CompressionResult | null;
     lastProbeKey: string | null;
@@ -191,8 +170,6 @@ export function initCompressor(): void {
         activeBlobUrlCleanup: null,
         previewObjectUrl: null,
         origObjectUrl: null,
-        diskCompObjectUrl: null,
-        lastSavedHandle: null,
         lastCompletedPlan: null,
         lastResult: null,
         lastProbeKey: null,
@@ -238,8 +215,6 @@ export function initCompressor(): void {
     const withinTargetText = requireEl<HTMLElement>('vc-within-target-text');
     const encodeAnywayCheck = requireEl<HTMLInputElement>('vc-encode-anyway');
 
-    const savePickerWrap = requireEl<HTMLElement>('vc-save-picker-wrap');
-    const savePickerOpt = requireEl<HTMLInputElement>('vc-save-picker-opt');
     const startBtn = requireEl<HTMLButtonElement>('vc-start-btn');
 
     const routeBanner = requireEl<HTMLElement>('vc-route-banner');
@@ -310,10 +285,6 @@ export function initCompressor(): void {
         if (state.origObjectUrl) {
             URL.revokeObjectURL(state.origObjectUrl);
             state.origObjectUrl = null;
-        }
-        if (state.diskCompObjectUrl) {
-            URL.revokeObjectURL(state.diskCompObjectUrl);
-            state.diskCompObjectUrl = null;
         }
     }
 
@@ -403,10 +374,6 @@ export function initCompressor(): void {
                 engineAutoBadge.classList.add('vc-badge-warn');
                 engineAutoBadge.textContent = 'No WebCodecs — WASM CPU';
             }
-        }
-
-        if (savePickerWrap) {
-            savePickerWrap.classList.toggle('hidden', !caps.fileSystemPicker);
         }
     }
 
@@ -588,15 +555,65 @@ export function initCompressor(): void {
                         : state.codec === 'av1'
                           ? probedCaps.av1
                           : probedCaps.h264;
-                if (state.enginePreference === 'auto' && !freshCap.hardware && candidates.length > 1) {
-                    const hwCand = await findHardwareSupportedCandidate(
-                        candidates,
-                        state.codec,
-                        undefined,
-                        planBitrateBps,
-                    );
+                if (state.enginePreference === 'auto' && !freshCap.hardware) {
+                    if (!state.codecUserSelected) {
+                        const hwCodecForTop: CodecChoice | null = probedCaps.h264.hardware
+                            ? 'h264'
+                            : probedCaps.hevc.hardware
+                              ? 'hevc'
+                              : probedCaps.av1.hardware
+                                ? 'av1'
+                                : null;
+                        if (hwCodecForTop && hwCodecForTop !== state.codec) {
+                            state.codec = hwCodecForTop;
+                            state.capabilities = probedCaps;
+                            updateSelectionButtons();
+                            const autoRoute = resolveExecutionRoute(probedCaps, {
+                                codec: state.codec,
+                                enginePreference: state.enginePreference,
+                                reencodeAudio: audio.reencodeAudio,
+                                hdr: meta.hdr,
+                                targetHeight: topOptimal.targetHeight,
+                                srcHeight: meta.height,
+                                cacheStatus: state.cacheMap,
+                                fileSizeBytes: meta.fileSizeBytes,
+                            });
+                            const autoPlan = planCompression(meta, targetMb, {
+                                codec: autoRoute.codec,
+                                tier: autoRoute.tier,
+                                canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
+                                canDecodeAudio: true,
+                                hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
+                            });
+                            state.route = autoRoute;
+                            state.plan = autoPlan;
+                            renderCapabilityBadges();
+                            renderRouteBanner(autoRoute, autoPlan, probedCaps);
+                            return;
+                        }
+                    }
+
+                    const hwCand =
+                        !freshCap.supported && candidates.length > 1
+                            ? await findHardwareSupportedCandidate(
+                                  candidates,
+                                  state.codec,
+                                  undefined,
+                                  planBitrateBps,
+                              )
+                            : null;
                     if (!hwCand || state.metadata !== meta || state.targetMb !== targetMb) {
                         state.capabilities = probedCaps;
+                        const gpuAlts: string[] = [];
+                        if (state.codec !== 'hevc' && probedCaps.hevc.hardware) gpuAlts.push('HEVC');
+                        if (state.codec !== 'av1' && probedCaps.av1.hardware) gpuAlts.push('AV1');
+                        if (state.codec !== 'h264' && probedCaps.h264.hardware) gpuAlts.push('H.264');
+                        if (freshCap.software && gpuAlts.length > 0) {
+                            state.hwAdjustedNote =
+                                `${state.codec.toUpperCase()} hardware encode is unavailable at ` +
+                                `${topOptimal.targetWidth}x${topOptimal.targetHeight}; keeping original resolution via WebCodecs SW ` +
+                                `(switch codec to ${gpuAlts.join(' or ')} for GPU hardware speed).`;
+                        }
                         const freshRoute = resolveExecutionRoute(probedCaps, {
                             codec: state.codec,
                             enginePreference: state.enginePreference,
@@ -896,14 +913,12 @@ export function initCompressor(): void {
         }
 
         if (compareBtn) {
-            const canCompare = Boolean(result.outputBlob || state.lastSavedHandle?.getFile);
-            compareBtn.classList.toggle('hidden', !canCompare);
+            compareBtn.classList.toggle('hidden', !result.outputBlob);
         }
 
         if (savedStatusEl) {
-            savedStatusEl.textContent = result.savedToDisk
-                ? 'Saved directly to disk via File System Access API.'
-                : 'Ready in browser memory — click Download Compressed MP4 to save.';
+            savedStatusEl.textContent =
+                'Ready in browser memory — click Download Compressed MP4 to save.';
         }
     }
 
@@ -1029,35 +1044,8 @@ export function initCompressor(): void {
             if (!accepted) return;
         }
 
-        // Optional File System Access API file handle (captured on user activation; opened inside Worker)
-        let saveFileHandle: FileSystemFileHandleLike | undefined;
-        const pickerWindow = window as WindowWithFilePicker;
-        if (
-            caps.fileSystemPicker &&
-            savePickerOpt?.checked &&
-            typeof pickerWindow.showSaveFilePicker === 'function'
-        ) {
-            try {
-                saveFileHandle = await pickerWindow.showSaveFilePicker({
-                    suggestedName: formatOutputFileName(metadata.fileName, plan.targetMb),
-                    types: [
-                        {
-                            description: 'MP4 Video',
-                            accept: { 'video/mp4': ['.mp4'] },
-                        },
-                    ],
-                });
-            } catch (err) {
-                if (err instanceof DOMException && err.name === 'AbortError') {
-                    return;
-                }
-                saveFileHandle = undefined;
-            }
-        }
-
         state.isRunning = true;
         state.lastAudioKbps = plan.audioKbps;
-        state.lastSavedHandle = saveFileHandle ?? null;
         const runSafetyFactor = options?.safetyFactor ?? BITRATE_SAFETY_FACTOR;
         setNotice(errorPanel, null);
         if (resultPanel) resultPanel.classList.add('hidden');
@@ -1190,7 +1178,6 @@ export function initCompressor(): void {
                 tier: route.tier,
                 bitrateMode: options?.bitrateMode ?? 'variable',
                 safetyFactor: options?.safetyFactor,
-                saveFileHandle,
                 ffmpegCoreUrls,
                 nativeAacEncode: caps.nativeAacEncode,
             };
@@ -1316,28 +1303,17 @@ export function initCompressor(): void {
     });
 
     compareBtn?.addEventListener('click', () => {
-        void (async () => {
-            if (!state.file || !state.metadata || !state.lastResult || !state.lastCompletedPlan) return;
-            const origUrl = state.origObjectUrl ?? (state.origObjectUrl = URL.createObjectURL(state.file));
-            let compUrl = state.previewObjectUrl ?? state.diskCompObjectUrl;
-            if (!compUrl && state.lastSavedHandle?.getFile) {
-                try {
-                    const diskFile = await state.lastSavedHandle.getFile();
-                    compUrl = state.diskCompObjectUrl = URL.createObjectURL(diskFile);
-                } catch {
-                    setNotice(errorPanel, 'Unable to read saved file back for comparison.', 'warn');
-                    return;
-                }
-            }
-            if (!compUrl) return;
-            compareModal.open({
-                origUrl,
-                compUrl,
-                metadata: state.metadata,
-                result: state.lastResult,
-                plan: state.lastCompletedPlan,
-            });
-        })();
+        if (!state.file || !state.metadata || !state.lastResult || !state.lastCompletedPlan || !state.previewObjectUrl) {
+            return;
+        }
+        const origUrl = state.origObjectUrl ?? (state.origObjectUrl = URL.createObjectURL(state.file));
+        compareModal.open({
+            origUrl,
+            compUrl: state.previewObjectUrl,
+            metadata: state.metadata,
+            result: state.lastResult,
+            plan: state.lastCompletedPlan,
+        });
     });
 
     retryTighterBtn?.addEventListener('click', () => {

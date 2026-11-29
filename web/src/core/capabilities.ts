@@ -666,9 +666,9 @@ export function resolveExecutionRoute(
     );
   }
 
-  if (!capabilities.fileSystemPicker && !capabilities.opfs) {
+  if (!capabilities.opfs) {
     warnings.push(
-      'Direct disk streaming (File System Access API / OPFS) is unavailable; output will buffer in RAM.',
+      'OPFS temporary disk streaming is unavailable; compressed output will buffer in RAM.',
     );
   }
 
