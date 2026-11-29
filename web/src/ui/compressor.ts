@@ -61,6 +61,7 @@ type WorkerStartRequest = {
     codec: CodecChoice;
     tier: EngineTier;
     bitrateMode?: 'variable' | 'constant';
+    saveFileHandle?: FileSystemFileHandleLike;
     saveWritable?: WritableStream<unknown>;
     ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
     nativeAacEncode?: boolean;
@@ -920,8 +921,8 @@ export function initCompressor(): void {
             if (!accepted) return;
         }
 
-        // Optional File System Access API writable stream (must be created on user activation before async heavy work)
-        let saveWritable: WritableStream<unknown> | undefined;
+        // Optional File System Access API file handle (captured on user activation; opened inside Worker)
+        let saveFileHandle: FileSystemFileHandleLike | undefined;
         const pickerWindow = window as WindowWithFilePicker;
         if (
             caps.fileSystemPicker &&
@@ -929,7 +930,7 @@ export function initCompressor(): void {
             typeof pickerWindow.showSaveFilePicker === 'function'
         ) {
             try {
-                const handle = await pickerWindow.showSaveFilePicker({
+                saveFileHandle = await pickerWindow.showSaveFilePicker({
                     suggestedName: formatOutputFileName(metadata.fileName, plan.targetMb),
                     types: [
                         {
@@ -938,12 +939,11 @@ export function initCompressor(): void {
                         },
                     ],
                 });
-                saveWritable = await handle.createWritable();
             } catch (err) {
                 if (err instanceof DOMException && err.name === 'AbortError') {
                     return;
                 }
-                saveWritable = undefined;
+                saveFileHandle = undefined;
             }
         }
 
@@ -1075,21 +1075,12 @@ export function initCompressor(): void {
                 codec: route.codec,
                 tier: route.tier,
                 bitrateMode: options?.bitrateMode ?? 'variable',
-                saveWritable,
+                saveFileHandle,
                 ffmpegCoreUrls,
                 nativeAacEncode: caps.nativeAacEncode,
             };
 
-            if (saveWritable) {
-                try {
-                    worker.postMessage(startPayload, [saveWritable as unknown as Transferable]);
-                } catch {
-                    delete startPayload.saveWritable;
-                    worker.postMessage(startPayload);
-                }
-            } else {
-                worker.postMessage(startPayload);
-            }
+            worker.postMessage(startPayload);
         } catch (err) {
             state.isRunning = false;
             state.activeJobId = null;

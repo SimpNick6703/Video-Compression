@@ -221,8 +221,9 @@ describe('wasm cache manager', () => {
     ]);
 
     const listed = await listCachedWasm(testManifest);
-    assert.equal(listed.length, 2);
+    assert.equal(listed.length, 1);
     assert.equal(listed[0]?.version, '0.12.10-test');
+    assert.equal(listed[0]?.bytes, coreBytes.byteLength + wasmBytes.byteLength);
 
     const cleared = await clearWasmCache();
     assert.equal(cleared, true);

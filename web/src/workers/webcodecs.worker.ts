@@ -25,6 +25,10 @@ import type {
 } from '../core/types.ts';
 import { createFrameProcessor, type FrameProcessor } from '../gpu/webgpu-processor.ts';
 
+export type WorkerFileHandleLike = {
+  createWritable: () => Promise<WritableStream<StreamTargetChunk>>;
+};
+
 export type WorkerStartRequest = {
   type: 'start';
   jobId: string;
@@ -34,6 +38,7 @@ export type WorkerStartRequest = {
   codec: CodecChoice;
   tier: EngineTier;
   bitrateMode?: 'variable' | 'constant';
+  saveFileHandle?: WorkerFileHandleLike;
   saveWritable?: WritableStream<StreamTargetChunk>;
   ffmpegCoreUrls?: { coreURL: string; wasmURL: string };
   nativeAacEncode?: boolean;
@@ -188,8 +193,17 @@ async function runWebCodecsJob(req: WorkerStartRequest): Promise<void> {
   let getOutputBlob: (() => Promise<Blob | null>) | null = null;
   let maxBytesWritten = 0;
 
-  if (req.saveWritable) {
-    target = new StreamTarget(req.saveWritable, { chunked: true });
+  let directWritable = req.saveWritable;
+  if (!directWritable && req.saveFileHandle) {
+    try {
+      directWritable = await req.saveFileHandle.createWritable();
+    } catch {
+      directWritable = undefined;
+    }
+  }
+
+  if (directWritable) {
+    target = new StreamTarget(directWritable, { chunked: true });
     savedToDisk = true;
     getOutputBlob = async () => null;
   } else if (plan.targetMb <= 150) {

@@ -418,20 +418,25 @@ export async function listCachedWasm(
   const manifests = Object.values(manifestMap);
 
   for (const manifest of manifests) {
+    let totalBytes = 0;
+    let fileHits = 0;
     for (const file of manifest.files) {
       const match = await cache.match(file.url);
       if (!match || !match.ok) {
         continue;
       }
       const headerLen = Number(match.headers.get('content-length') ?? 0);
-      const bytes = headerLen > 0 ? headerLen : file.bytes;
+      totalBytes += headerLen > 0 ? headerLen : file.bytes;
+      fileHits += 1;
+    }
+    if (fileHits > 0) {
       entries.push({
         id: manifest.id,
         label: manifest.label,
         version: manifest.version,
-        url: file.url,
-        bytes,
-        sizeMb: Math.round((bytes / (1024 * 1024)) * 100) / 100,
+        url: manifest.primaryUrl,
+        bytes: totalBytes,
+        sizeMb: Math.round((totalBytes / (1024 * 1024)) * 100) / 100,
       });
     }
   }

@@ -241,7 +241,7 @@
                                         <span class="font-mono font-bold text-sm">AV1</span>
                                         <span id="vc-codec-av1-badge" class="vc-badge vc-badge-muted">Probing...</span>
                                     </div>
-                                    <span class="text-xs text-slate-400">Best compression ratio on RTX 40 / modern GPUs.</span>
+                                    <span class="text-xs text-slate-400">High efficiency on RTX 40 / Arc; rate control varies by GPU.</span>
                                 </button>
                             </div>
                         </div>
@@ -325,6 +325,19 @@
                         </div>
                         <ul id="vc-route-warnings" class="mt-3 space-y-2 hidden" aria-label="Execution warnings"></ul>
                     </div>
+
+                    <!-- Browser & Hardware Setup Notes -->
+                    <details class="vc-panel text-xs text-slate-400">
+                        <summary class="cursor-pointer font-mono font-bold text-slate-200 select-none">
+                            Browser &amp; Hardware Compatibility Notes
+                        </summary>
+                        <ul class="mt-3 space-y-2 leading-relaxed">
+                            <li><strong class="text-white">HTTPS / Localhost Required:</strong> WebCodecs, WebGPU, Cache Storage, and Disk Streaming require a Secure Context (works automatically on GitHub Pages HTTPS or <span class="font-mono text-cyan-400">localhost</span>; plain <span class="font-mono text-slate-300">http://LAN-IP</span> disables them unless bridged via HTTPS or SSH tunnel).</li>
+                            <li><strong class="text-white">Windows Chrome / Edge:</strong> Hardware <span class="font-mono text-emerald-400">H.264</span> &amp; <span class="font-mono text-emerald-400">AV1</span> encode run via NVENC/AMF/QSV. H.264 gives the tightest target file-size compliance; MediaFoundation HEVC encode is typically off by default unless <span class="font-mono text-slate-300">PlatformHEVCEncoderSupport</span> is enabled.</li>
+                            <li><strong class="text-white">Linux Chrome / Edge:</strong> Hardware <span class="font-mono text-cyan-400">VideoEncoder</span> requires VA-API plus <span class="font-mono text-slate-300">--enable-features=AcceleratedVideoEncoder</span>; otherwise Tier 2 WebCodecs software H.264 runs automatically.</li>
+                            <li><strong class="text-white">Firefox:</strong> Uses Tier 2 WebCodecs software H.264 or Tier 3 cached FFmpeg WASM for HEVC.</li>
+                        </ul>
+                    </details>
 
                     <!-- Live Progress Panel -->
                     <div id="vc-progress-panel" class="vc-panel hidden" aria-live="polite">

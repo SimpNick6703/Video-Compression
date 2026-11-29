@@ -347,8 +347,16 @@ async function runFfmpegWasmJob(req: WorkerStartRequest): Promise<void> {
     const outputBlob = new Blob([copiedBytes.buffer], { type: 'video/mp4' });
 
     let savedToDisk = false;
-    if (req.saveWritable) {
-      const writer = req.saveWritable.getWriter();
+    let directWritable = req.saveWritable;
+    if (!directWritable && req.saveFileHandle) {
+      try {
+        directWritable = await req.saveFileHandle.createWritable();
+      } catch {
+        directWritable = undefined;
+      }
+    }
+    if (directWritable) {
+      const writer = directWritable.getWriter();
       try {
         await writer.write({ type: 'write', data: copiedBytes, position: 0 });
         await writer.close();
