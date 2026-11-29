@@ -19,6 +19,7 @@ import {
   type VideoCodec,
   type VideoEncodingConfig,
 } from 'mediabunny';
+import { negotiateEncoderConfig } from '../core/capabilities.ts';
 import { BITRATE_SAFETY_FACTOR } from '../core/planner.ts';
 import {
   QuantizerController,
@@ -308,10 +309,30 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
     const keyFrameInterval = computeKeyFrameInterval(metadata.durationS);
     const targetFpsRounded = Math.max(1, Math.round(plan.targetFps));
 
+    const negotiated = await negotiateEncoderConfig({
+      codec,
+      width: plan.targetWidth,
+      height: plan.targetHeight,
+      fps: targetFpsRounded,
+      bitrateBps: passBitrateBps,
+      hardwareAcceleration: tier === 'webcodecs-hw' ? 'prefer-hardware' : 'prefer-software',
+      bitrateMode: pass.bitrateMode,
+      allowQuantizer: pass.allowQuantizer,
+    });
+
+    if (pass.passIndex === 1 && negotiated.fellBackToSoftware) {
+      post({
+        type: 'warning',
+        jobId,
+        message: `Hardware encoder rejected ${plan.targetWidth}x${plan.targetHeight} @ ${targetFpsRounded} fps (${codec.toUpperCase()}); switched to WebCodecs ${negotiated.hardwareAcceleration} fallback.`,
+      });
+    }
+
+    const useQuantizer = pass.allowQuantizer && negotiated.quantizerSupported;
     let activeBitrateMode: VideoEncoderConfig['bitrateMode'] | undefined;
     let encodedVideoBytes = 0;
 
-    const quality = pass.allowQuantizer
+    const quality = useQuantizer
       ? new Quality({
           quantizer: quantizerController.currentQp(),
           bitrate: passBitrateBps,
@@ -327,8 +348,9 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
       codec: mediabunnyCodec,
       quality,
       keyFrameInterval,
-      latencyMode: 'quality',
-      hardwareAcceleration: tier === 'webcodecs-hw' ? 'prefer-hardware' : 'prefer-software',
+      ...(negotiated.fullCodecString ? { fullCodecString: negotiated.fullCodecString } : {}),
+      ...(negotiated.latencyMode ? { latencyMode: negotiated.latencyMode } : {}),
+      hardwareAcceleration: negotiated.hardwareAcceleration,
       ...(hasTransform
         ? {
             transform: {
@@ -546,7 +568,7 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
       outputBytes,
       elapsedMs,
       avgFps: Math.round(avgFps * 10) / 10,
-      tierUsed: tier,
+      tierUsed: negotiated.hardwareAcceleration === 'prefer-software' ? 'webcodecs-sw' : tier,
       codecUsed: codec,
       hdrHandlingUsed: plan.hdrHandling,
       targetMet,

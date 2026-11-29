@@ -26,6 +26,7 @@ export type CapabilityProbeHint = {
   targetWidth?: number;
   targetHeight?: number;
   targetFps?: number;
+  bitrateBps?: number;
 };
 
 /** Structural subset of `GPUAdapterInfo` probed via WebGPU. */
@@ -53,9 +54,20 @@ export type VideoEncoderProbeConfig = {
   codec: string;
   width: number;
   height: number;
-  bitrate: number;
+  bitrate?: number;
+  bitrateMode?: 'constant' | 'variable' | 'quantizer';
   framerate: number;
-  hardwareAcceleration: 'prefer-hardware' | 'prefer-software';
+  hardwareAcceleration: 'no-preference' | 'prefer-hardware' | 'prefer-software';
+  latencyMode?: 'quality' | 'realtime';
+};
+
+/** Resolved WebCodecs `VideoEncoder` configuration verified via `isConfigSupported`. */
+export type NegotiatedEncoderConfig = {
+  fullCodecString: string | undefined;
+  hardwareAcceleration: 'no-preference' | 'prefer-hardware' | 'prefer-software';
+  latencyMode: 'quality' | undefined;
+  quantizerSupported: boolean;
+  fellBackToSoftware: boolean;
 };
 
 /** Minimal `VideoEncoder` static constructor surface. */
@@ -109,6 +121,7 @@ type ProbeGeometry = {
   width: number;
   height: number;
   fps: number;
+  bitrateBps: number;
 };
 
 function normalizeProbeDimension(value: number | undefined, fallback: number): number {
@@ -130,18 +143,31 @@ function resolveProbeGeometry(hint?: CapabilityProbeHint): ProbeGeometry {
   );
   const rawFps = hint?.targetFps ?? hint?.fps ?? DEFAULT_PROBE_FPS;
   const fps = rawFps > 0 && Number.isFinite(rawFps) ? rawFps : DEFAULT_PROBE_FPS;
-  return { width, height, fps };
+  const rawBitrate = hint?.bitrateBps;
+  const bitrateBps =
+    rawBitrate && Number.isFinite(rawBitrate) && rawBitrate > 0
+      ? Math.max(100_000, Math.round(rawBitrate))
+      : 4_000_000;
+  return { width, height, fps, bitrateBps };
 }
 
-function getCandidateCodecStrings(
+/** Return ordered WebCodecs codec strings for a codec profile and geometry. */
+export function getCandidateCodecStrings(
   profile: 'h264' | 'hevc-main' | 'hevc-main10' | 'av1',
-  geometry: ProbeGeometry,
+  geometry: { width: number; height: number; fps: number },
 ): readonly string[] {
   const highThroughput =
     geometry.width * geometry.height > 1920 * 1080 || geometry.fps > 60;
   if (profile === 'h264') {
     if (highThroughput) {
-      return ['avc1.640033', 'avc1.640032', 'avc1.4d0033'];
+      return [
+        'avc1.640034',
+        'avc1.640033',
+        'avc1.640032',
+        'avc1.4d0034',
+        'avc1.4d0033',
+        'avc1.420033',
+      ];
     }
     return geometry.fps > 30
       ? ['avc1.64002a', 'avc1.4d002a', 'avc1.42002a']
@@ -149,7 +175,13 @@ function getCandidateCodecStrings(
   }
   if (profile === 'av1') {
     if (highThroughput) {
-      return ['av01.0.12M.08', 'av01.0.09M.08', 'av01.0.08M.08'];
+      return [
+        'av01.0.14M.08',
+        'av01.0.13M.08',
+        'av01.0.12M.08',
+        'av01.0.09M.08',
+        'av01.0.08M.08',
+      ];
     }
     return geometry.fps > 30
       ? ['av01.0.08M.08', 'av01.0.09M.08', 'av01.0.05M.08']
@@ -169,14 +201,14 @@ async function isVideoConfigSupported(
   videoEncoder: VideoEncoderStaticLike,
   codec: string,
   geometry: ProbeGeometry,
-  hardwareAcceleration: 'prefer-hardware' | 'prefer-software',
+  hardwareAcceleration: 'no-preference' | 'prefer-hardware' | 'prefer-software',
 ): Promise<boolean> {
   try {
     const result = await videoEncoder.isConfigSupported({
       codec,
       width: geometry.width,
       height: geometry.height,
-      bitrate: 4_000_000,
+      bitrate: geometry.bitrateBps,
       framerate: geometry.fps,
       hardwareAcceleration,
     });
@@ -317,6 +349,7 @@ export async function findHardwareSupportedCandidate(
   candidates: readonly OptimalSettings[],
   codec: CodecChoice,
   env: CapabilityProbeEnv = getDefaultProbeEnv(),
+  bitrateBps = 4_000_000,
 ): Promise<OptimalSettings | null> {
   const videoEncoder = env.VideoEncoder;
   if (!videoEncoder || typeof videoEncoder.isConfigSupported !== 'function') {
@@ -328,6 +361,7 @@ export async function findHardwareSupportedCandidate(
       width: normalizeProbeDimension(candidate.targetWidth, DEFAULT_PROBE_WIDTH),
       height: normalizeProbeDimension(candidate.targetHeight, DEFAULT_PROBE_HEIGHT),
       fps: candidate.targetFps > 0 ? candidate.targetFps : DEFAULT_PROBE_FPS,
+      bitrateBps: Math.max(100_000, Math.round(bitrateBps)),
     };
     const strings = getCandidateCodecStrings(profile, geometry);
     for (const codecStr of strings) {
@@ -337,6 +371,106 @@ export async function findHardwareSupportedCandidate(
     }
   }
   return null;
+}
+
+/**
+ * Negotiate a supported WebCodecs `VideoEncoder` configuration across codec level
+ * strings, latency modes, quantizer support, and hardware/software acceleration tiers.
+ *
+ * @example
+ * const cfg = await negotiateEncoderConfig({ codec: 'av1', width: 3840, height: 2160, fps: 60, bitrateBps: 20_000_000, hardwareAcceleration: 'prefer-hardware', bitrateMode: 'variable', allowQuantizer: true });
+ */
+export async function negotiateEncoderConfig(
+  options: {
+    codec: CodecChoice;
+    width: number;
+    height: number;
+    fps: number;
+    bitrateBps: number;
+    hardwareAcceleration: 'prefer-hardware' | 'prefer-software';
+    bitrateMode: 'constant' | 'variable';
+    allowQuantizer: boolean;
+  },
+  env: CapabilityProbeEnv = getDefaultProbeEnv(),
+): Promise<NegotiatedEncoderConfig> {
+  const videoEncoder = env.VideoEncoder;
+  if (!videoEncoder || typeof videoEncoder.isConfigSupported !== 'function') {
+    return {
+      fullCodecString: undefined,
+      hardwareAcceleration: options.hardwareAcceleration,
+      latencyMode: 'quality',
+      quantizerSupported: false,
+      fellBackToSoftware: false,
+    };
+  }
+
+  const profile = options.codec === 'hevc' ? 'hevc-main' : options.codec === 'av1' ? 'av1' : 'h264';
+  const codecStrings = getCandidateCodecStrings(profile, {
+    width: options.width,
+    height: options.height,
+    fps: options.fps,
+  });
+  const accelOrder: readonly ('prefer-hardware' | 'no-preference' | 'prefer-software')[] =
+    options.hardwareAcceleration === 'prefer-hardware'
+      ? ['prefer-hardware', 'no-preference', 'prefer-software']
+      : ['prefer-software', 'no-preference'];
+  const latencyOrder: readonly ('quality' | undefined)[] = ['quality', undefined];
+
+  const check = async (cfg: VideoEncoderProbeConfig): Promise<boolean> => {
+    try {
+      const res = await videoEncoder.isConfigSupported(cfg);
+      return res.supported === true;
+    } catch {
+      return false;
+    }
+  };
+
+  for (const hwAccel of accelOrder) {
+    for (const latencyMode of latencyOrder) {
+      for (const codecStr of codecStrings) {
+        const supported = await check({
+          codec: codecStr,
+          width: options.width,
+          height: options.height,
+          bitrate: options.bitrateBps,
+          bitrateMode: options.bitrateMode,
+          framerate: options.fps,
+          hardwareAcceleration: hwAccel,
+          ...(latencyMode ? { latencyMode } : {}),
+        });
+        if (!supported) {
+          continue;
+        }
+        const quantizerSupported = options.allowQuantizer
+          ? await check({
+              codec: codecStr,
+              width: options.width,
+              height: options.height,
+              bitrateMode: 'quantizer',
+              framerate: options.fps,
+              hardwareAcceleration: hwAccel,
+              ...(latencyMode ? { latencyMode } : {}),
+            })
+          : false;
+        return {
+          fullCodecString: codecStr,
+          hardwareAcceleration: hwAccel,
+          latencyMode,
+          quantizerSupported,
+          fellBackToSoftware:
+            options.hardwareAcceleration === 'prefer-hardware' && hwAccel !== 'prefer-hardware',
+        };
+      }
+    }
+  }
+
+  return {
+    fullCodecString: codecStrings[0],
+    hardwareAcceleration: options.hardwareAcceleration,
+    latencyMode: undefined,
+    quantizerSupported: false,
+    fellBackToSoftware: false,
+  };
 }
 
 /**

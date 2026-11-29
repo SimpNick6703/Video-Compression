@@ -5,6 +5,7 @@ import {
   type CapabilityProbeEnv,
   detectBrowserCapabilities,
   findHardwareSupportedCandidate,
+  negotiateEncoderConfig,
   resolveExecutionRoute,
 } from '../src/core/capabilities.ts';
 import { listOptimalCandidates } from '../src/core/planner.ts';
@@ -312,5 +313,53 @@ describe('resolveExecutionRoute', () => {
     assert.ok(hw !== null);
     assert.equal(hw.targetHeight, 1080);
     assert.equal(hw.targetFps, 60);
+  });
+
+  it('negotiates Main-tier AV1 codec strings, drops rejected latencyMode, and falls back when 4K HW rejects', async () => {
+    const mockEnv = makeEnv();
+    mockEnv.VideoEncoder = {
+      isConfigSupported: async (cfg) => {
+        // Reject High Tier 'H' AV1, reject latencyMode 'quality' on HW, and reject 4K HW
+        if (cfg.codec.includes('H.')) return { supported: false };
+        if (cfg.hardwareAcceleration === 'prefer-hardware') {
+          return { supported: cfg.width <= 2560 && cfg.latencyMode !== 'quality' };
+        }
+        return { supported: cfg.bitrateMode !== 'quantizer' };
+      },
+    };
+
+    const res4k = await negotiateEncoderConfig(
+      {
+        codec: 'av1',
+        width: 3840,
+        height: 2160,
+        fps: 60,
+        bitrateBps: 65_614_000,
+        hardwareAcceleration: 'prefer-hardware',
+        bitrateMode: 'variable',
+        allowQuantizer: true,
+      },
+      mockEnv,
+    );
+    assert.ok(res4k.fullCodecString?.endsWith('M.08'));
+    assert.equal(res4k.fellBackToSoftware, true);
+    assert.equal(res4k.quantizerSupported, false);
+
+    const res1080 = await negotiateEncoderConfig(
+      {
+        codec: 'av1',
+        width: 1920,
+        height: 1080,
+        fps: 60,
+        bitrateBps: 15_000_000,
+        hardwareAcceleration: 'prefer-hardware',
+        bitrateMode: 'variable',
+        allowQuantizer: true,
+      },
+      mockEnv,
+    );
+    assert.equal(res1080.hardwareAcceleration, 'prefer-hardware');
+    assert.equal(res1080.latencyMode, undefined);
+    assert.equal(res1080.fellBackToSoftware, false);
   });
 });

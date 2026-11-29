@@ -107,6 +107,7 @@ interface CompressorState {
     lastSavedHandle: FileSystemFileHandleLike | null;
     lastCompletedPlan: OptimalPlan | null;
     lastResult: CompressionResult | null;
+    lastProbeKey: string | null;
     lastSafetyFactor: number;
     lastAudioKbps: number;
 }
@@ -194,6 +195,7 @@ export function initCompressor(): void {
         lastSavedHandle: null,
         lastCompletedPlan: null,
         lastResult: null,
+        lastProbeKey: null,
         lastSafetyFactor: BITRATE_SAFETY_FACTOR,
         lastAudioKbps: 0,
     };
@@ -563,45 +565,103 @@ export function initCompressor(): void {
             startBtn.disabled = state.isRunning || blockedByTarget || blockedByWasmMissing;
         }
 
-        if (state.enginePreference === 'auto' && !selectedCap.hardware && candidates.length > 1) {
-            void findHardwareSupportedCandidate(candidates, state.codec).then(async (hwCand) => {
-                if (!hwCand || state.metadata !== meta || state.targetMb !== targetMb) return;
-                const reCaps = await detectBrowserCapabilities({
+        const planBitrateBps = Math.max(4_000_000, plan.videoBitrateKbps * 1000);
+        const probeKey = `${meta.width}x${meta.height}->${topOptimal.targetWidth}x${topOptimal.targetHeight}@${Math.round(topOptimal.targetFps)}:${state.codec}:${Math.round(planBitrateBps / 1_000_000)}`;
+        const needsGeometryReprobe = state.lastProbeKey !== probeKey;
+
+        if (state.enginePreference === 'auto' && (needsGeometryReprobe || (!selectedCap.hardware && candidates.length > 1))) {
+            state.lastProbeKey = probeKey;
+            void (async () => {
+                const probedCaps = await detectBrowserCapabilities({
                     width: meta.width,
                     height: meta.height,
                     fps: meta.fps,
-                    targetWidth: hwCand.targetWidth,
-                    targetHeight: hwCand.targetHeight,
-                    targetFps: hwCand.targetFps,
+                    targetWidth: topOptimal.targetWidth,
+                    targetHeight: topOptimal.targetHeight,
+                    targetFps: topOptimal.targetFps,
+                    bitrateBps: planBitrateBps,
                 });
                 if (state.metadata !== meta || state.targetMb !== targetMb) return;
-                state.capabilities = reCaps;
-                state.hwAdjustedNote =
-                    `Adjusted target from ${topOptimal.targetWidth}x${topOptimal.targetHeight} @ ${Math.round(topOptimal.targetFps)} fps to ` +
-                    `${hwCand.targetWidth}x${hwCand.targetHeight} @ ${Math.round(hwCand.targetFps)} fps to enable GPU hardware encode (Tier 1 HW).`;
-                const hwRoute = resolveExecutionRoute(reCaps, {
-                    codec: state.codec,
-                    enginePreference: state.enginePreference,
-                    reencodeAudio: audio.reencodeAudio,
-                    hdr: meta.hdr,
-                    targetHeight: hwCand.targetHeight,
-                    srcHeight: meta.height,
-                    cacheStatus: state.cacheMap,
-                    fileSizeBytes: meta.fileSizeBytes,
-                });
-                const hwPlan = planCompression(meta, targetMb, {
-                    codec: hwRoute.codec,
-                    tier: hwRoute.tier,
-                    canEncodeAac: reCaps.nativeAacEncode || reCaps.wasm,
-                    canDecodeAudio: true,
-                    hdr10HardwareSupported: reCaps.hevcHdr10.hardware,
-                    overrideSettings: hwCand,
-                });
-                state.route = hwRoute;
-                state.plan = hwPlan;
+                const freshCap =
+                    state.codec === 'hevc'
+                        ? probedCaps.hevc
+                        : state.codec === 'av1'
+                          ? probedCaps.av1
+                          : probedCaps.h264;
+                if (state.enginePreference === 'auto' && !freshCap.hardware && candidates.length > 1) {
+                    const hwCand = await findHardwareSupportedCandidate(
+                        candidates,
+                        state.codec,
+                        undefined,
+                        planBitrateBps,
+                    );
+                    if (!hwCand || state.metadata !== meta || state.targetMb !== targetMb) {
+                        state.capabilities = probedCaps;
+                        const freshRoute = resolveExecutionRoute(probedCaps, {
+                            codec: state.codec,
+                            enginePreference: state.enginePreference,
+                            reencodeAudio: audio.reencodeAudio,
+                            hdr: meta.hdr,
+                            targetHeight: topOptimal.targetHeight,
+                            srcHeight: meta.height,
+                            cacheStatus: state.cacheMap,
+                            fileSizeBytes: meta.fileSizeBytes,
+                        });
+                        const freshPlan = planCompression(meta, targetMb, {
+                            codec: freshRoute.codec,
+                            tier: freshRoute.tier,
+                            canEncodeAac: probedCaps.nativeAacEncode || probedCaps.wasm,
+                            canDecodeAudio: true,
+                            hdr10HardwareSupported: probedCaps.hevcHdr10.hardware,
+                        });
+                        state.route = freshRoute;
+                        state.plan = freshPlan;
+                        renderCapabilityBadges();
+                        renderRouteBanner(freshRoute, freshPlan, probedCaps);
+                        return;
+                    }
+                    const reCaps = await detectBrowserCapabilities({
+                        width: meta.width,
+                        height: meta.height,
+                        fps: meta.fps,
+                        targetWidth: hwCand.targetWidth,
+                        targetHeight: hwCand.targetHeight,
+                        targetFps: hwCand.targetFps,
+                        bitrateBps: planBitrateBps,
+                    });
+                    if (state.metadata !== meta || state.targetMb !== targetMb) return;
+                    state.capabilities = reCaps;
+                    state.hwAdjustedNote =
+                        `Adjusted target from ${topOptimal.targetWidth}x${topOptimal.targetHeight} @ ${Math.round(topOptimal.targetFps)} fps to ` +
+                        `${hwCand.targetWidth}x${hwCand.targetHeight} @ ${Math.round(hwCand.targetFps)} fps to enable GPU hardware encode (Tier 1 HW).`;
+                    const hwRoute = resolveExecutionRoute(reCaps, {
+                        codec: state.codec,
+                        enginePreference: state.enginePreference,
+                        reencodeAudio: audio.reencodeAudio,
+                        hdr: meta.hdr,
+                        targetHeight: hwCand.targetHeight,
+                        srcHeight: meta.height,
+                        cacheStatus: state.cacheMap,
+                        fileSizeBytes: meta.fileSizeBytes,
+                    });
+                    const hwPlan = planCompression(meta, targetMb, {
+                        codec: hwRoute.codec,
+                        tier: hwRoute.tier,
+                        canEncodeAac: reCaps.nativeAacEncode || reCaps.wasm,
+                        canDecodeAudio: true,
+                        hdr10HardwareSupported: reCaps.hevcHdr10.hardware,
+                        overrideSettings: hwCand,
+                    });
+                    state.route = hwRoute;
+                    state.plan = hwPlan;
+                    renderCapabilityBadges();
+                    renderRouteBanner(hwRoute, hwPlan, reCaps);
+                    return;
+                }
+                state.capabilities = probedCaps;
                 renderCapabilityBadges();
-                renderRouteBanner(hwRoute, hwPlan, reCaps);
-            });
+                renderRouteBanner(state.route!, state.plan, probedCaps);
+            })();
         }
     }
 
@@ -687,6 +747,7 @@ export function initCompressor(): void {
     async function handleSelectedFile(file: File): Promise<void> {
         if (state.isRunning) return;
         state.file = file;
+        state.lastProbeKey = null;
         state.encodeAnyway = false;
         if (encodeAnywayCheck) encodeAnywayCheck.checked = false;
 
