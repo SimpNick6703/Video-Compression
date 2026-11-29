@@ -16,6 +16,7 @@ import {
 } from '../core/planner.ts';
 import { computeMeasuredRetryFactor } from '../core/rate-control.ts';
 import { probeVideoFile } from '../core/probe.ts';
+import { initCompareModal } from './compare.ts';
 import type {
     BrowserCapabilities,
     CodecChoice,
@@ -47,6 +48,7 @@ interface SaveFilePickerOptions {
 
 interface FileSystemFileHandleLike {
     createWritable: () => Promise<WritableStream<unknown>>;
+    getFile?: () => Promise<File>;
 }
 
 interface WindowWithFilePicker extends Window {
@@ -100,6 +102,10 @@ interface CompressorState {
     activeJobId: string | null;
     activeBlobUrlCleanup: (() => void) | null;
     previewObjectUrl: string | null;
+    origObjectUrl: string | null;
+    diskCompObjectUrl: string | null;
+    lastSavedHandle: FileSystemFileHandleLike | null;
+    lastCompletedPlan: OptimalPlan | null;
     lastResult: CompressionResult | null;
     lastSafetyFactor: number;
     lastAudioKbps: number;
@@ -183,6 +189,10 @@ export function initCompressor(): void {
         activeJobId: null,
         activeBlobUrlCleanup: null,
         previewObjectUrl: null,
+        origObjectUrl: null,
+        diskCompObjectUrl: null,
+        lastSavedHandle: null,
+        lastCompletedPlan: null,
         lastResult: null,
         lastSafetyFactor: BITRATE_SAFETY_FACTOR,
         lastAudioKbps: 0,
@@ -266,7 +276,9 @@ export function initCompressor(): void {
     const retryTighterBtn = requireEl<HTMLButtonElement>('vc-retry-tighter-btn');
     const resultPreviewVideo = requireEl<HTMLVideoElement>('vc-result-preview');
     const savedStatusEl = requireEl<HTMLElement>('vc-saved-status');
+    const compareBtn = requireEl<HTMLButtonElement>('vc-compare-btn');
     const downloadBtn = requireEl<HTMLAnchorElement>('vc-download-btn');
+    const compareModal = initCompareModal();
 
     const consentDialog = requireEl<HTMLDialogElement>('vc-consent-dialog');
     const consentSummary = requireEl<HTMLElement>('vc-consent-summary');
@@ -288,9 +300,18 @@ export function initCompressor(): void {
     }
 
     function revokePreviewUrl(): void {
+        compareModal.close();
         if (state.previewObjectUrl) {
             URL.revokeObjectURL(state.previewObjectUrl);
             state.previewObjectUrl = null;
+        }
+        if (state.origObjectUrl) {
+            URL.revokeObjectURL(state.origObjectUrl);
+            state.origObjectUrl = null;
+        }
+        if (state.diskCompObjectUrl) {
+            URL.revokeObjectURL(state.diskCompObjectUrl);
+            state.diskCompObjectUrl = null;
         }
     }
 
@@ -813,6 +834,11 @@ export function initCompressor(): void {
             if (downloadBtn) downloadBtn.classList.add('hidden');
         }
 
+        if (compareBtn) {
+            const canCompare = Boolean(result.outputBlob || state.lastSavedHandle?.getFile);
+            compareBtn.classList.toggle('hidden', !canCompare);
+        }
+
         if (savedStatusEl) {
             savedStatusEl.textContent = result.savedToDisk
                 ? 'Saved directly to disk via File System Access API.'
@@ -970,6 +996,7 @@ export function initCompressor(): void {
 
         state.isRunning = true;
         state.lastAudioKbps = plan.audioKbps;
+        state.lastSavedHandle = saveFileHandle ?? null;
         const runSafetyFactor = options?.safetyFactor ?? BITRATE_SAFETY_FACTOR;
         setNotice(errorPanel, null);
         if (resultPanel) resultPanel.classList.add('hidden');
@@ -1068,6 +1095,7 @@ export function initCompressor(): void {
                     case 'done':
                         if (progressPanel) progressPanel.classList.add('hidden');
                         state.lastResult = msg.result;
+                        state.lastCompletedPlan = plan;
                         state.lastSafetyFactor = msg.result.appliedSafetyFactor ?? runSafetyFactor;
                         renderCompletionResult(msg.result, metadata, plan.targetMb);
                         finishRun();
@@ -1224,6 +1252,31 @@ export function initCompressor(): void {
 
     startBtn?.addEventListener('click', () => {
         void runCompression();
+    });
+
+    compareBtn?.addEventListener('click', () => {
+        void (async () => {
+            if (!state.file || !state.metadata || !state.lastResult || !state.lastCompletedPlan) return;
+            const origUrl = state.origObjectUrl ?? (state.origObjectUrl = URL.createObjectURL(state.file));
+            let compUrl = state.previewObjectUrl ?? state.diskCompObjectUrl;
+            if (!compUrl && state.lastSavedHandle?.getFile) {
+                try {
+                    const diskFile = await state.lastSavedHandle.getFile();
+                    compUrl = state.diskCompObjectUrl = URL.createObjectURL(diskFile);
+                } catch {
+                    setNotice(errorPanel, 'Unable to read saved file back for comparison.', 'warn');
+                    return;
+                }
+            }
+            if (!compUrl) return;
+            compareModal.open({
+                origUrl,
+                compUrl,
+                metadata: state.metadata,
+                result: state.lastResult,
+                plan: state.lastCompletedPlan,
+            });
+        })();
     });
 
     retryTighterBtn?.addEventListener('click', () => {
