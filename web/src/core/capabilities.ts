@@ -56,7 +56,7 @@ export type VideoEncoderProbeConfig = {
   height: number;
   bitrate?: number;
   bitrateMode?: 'constant' | 'variable' | 'quantizer';
-  framerate: number;
+  framerate?: number;
   hardwareAcceleration: 'no-preference' | 'prefer-hardware' | 'prefer-software';
   latencyMode?: 'quality' | 'realtime';
 };
@@ -68,6 +68,7 @@ export type NegotiatedEncoderConfig = {
   latencyMode: 'quality' | undefined;
   quantizerSupported: boolean;
   fellBackToSoftware: boolean;
+  omitFramerate?: boolean;
 };
 
 /** Minimal `VideoEncoder` static constructor surface. */
@@ -176,6 +177,7 @@ export function getCandidateCodecStrings(
   if (profile === 'av1') {
     if (highThroughput) {
       return [
+        'av01.0.17M.08',
         'av01.0.14M.08',
         'av01.0.13M.08',
         'av01.0.12M.08',
@@ -203,16 +205,32 @@ async function isVideoConfigSupported(
   geometry: ProbeGeometry,
   hardwareAcceleration: 'no-preference' | 'prefer-hardware' | 'prefer-software',
 ): Promise<boolean> {
+  const probeBitrate = Math.min(geometry.bitrateBps, 40_000_000);
   try {
     const result = await videoEncoder.isConfigSupported({
       codec,
       width: geometry.width,
       height: geometry.height,
-      bitrate: geometry.bitrateBps,
+      bitrate: probeBitrate,
       framerate: geometry.fps,
       hardwareAcceleration,
     });
-    return result.supported === true;
+    if (result.supported === true) {
+      return true;
+    }
+    // Windows MediaFoundation can reject >1080p60 when framerate is pinned in static
+    // probe yet still hardware-encode when framerate is omitted.
+    if (hardwareAcceleration === 'prefer-hardware' && geometry.fps > 30) {
+      const noFps = await videoEncoder.isConfigSupported({
+        codec,
+        width: geometry.width,
+        height: geometry.height,
+        bitrate: probeBitrate,
+        hardwareAcceleration,
+      });
+      return noFps.supported === true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -421,12 +439,11 @@ export async function negotiateEncoderConfig(
     fps: options.fps,
   });
   const accelOrder: readonly ('prefer-hardware' | 'no-preference' | 'prefer-software')[] =
-    options.hardwareAcceleration === 'prefer-hardware'
+    options.hardwareAcceleration === 'prefer-hardware' || options.allowGpuAuto
       ? ['prefer-hardware', 'no-preference', 'prefer-software']
-      : options.allowGpuAuto
-        ? ['no-preference', 'prefer-software']
-        : ['prefer-software', 'no-preference'];
+      : ['prefer-software', 'no-preference'];
   const latencyOrder: readonly ('quality' | undefined)[] = ['quality', undefined];
+  const fpsOrder: readonly (number | undefined)[] = [options.fps, undefined];
 
   const check = async (cfg: VideoEncoderProbeConfig): Promise<boolean> => {
     try {
@@ -439,39 +456,42 @@ export async function negotiateEncoderConfig(
 
   for (const hwAccel of accelOrder) {
     for (const latencyMode of latencyOrder) {
-      for (const codecStr of codecStrings) {
-        const supported = await check({
-          codec: codecStr,
-          width: options.width,
-          height: options.height,
-          bitrate: options.bitrateBps,
-          bitrateMode: options.bitrateMode,
-          framerate: options.fps,
-          hardwareAcceleration: hwAccel,
-          ...(latencyMode ? { latencyMode } : {}),
-        });
-        if (!supported) {
-          continue;
+      for (const fpsCandidate of fpsOrder) {
+        for (const codecStr of codecStrings) {
+          const supported = await check({
+            codec: codecStr,
+            width: options.width,
+            height: options.height,
+            bitrate: options.bitrateBps,
+            bitrateMode: options.bitrateMode,
+            ...(fpsCandidate !== undefined ? { framerate: fpsCandidate } : {}),
+            hardwareAcceleration: hwAccel,
+            ...(latencyMode ? { latencyMode } : {}),
+          });
+          if (!supported) {
+            continue;
+          }
+          const quantizerSupported = options.allowQuantizer
+            ? await check({
+                codec: codecStr,
+                width: options.width,
+                height: options.height,
+                bitrateMode: 'quantizer',
+                ...(fpsCandidate !== undefined ? { framerate: fpsCandidate } : {}),
+                hardwareAcceleration: hwAccel,
+                ...(latencyMode ? { latencyMode } : {}),
+              })
+            : false;
+          return {
+            fullCodecString: codecStr,
+            hardwareAcceleration: hwAccel,
+            latencyMode,
+            quantizerSupported,
+            fellBackToSoftware:
+              options.hardwareAcceleration === 'prefer-hardware' && hwAccel !== 'prefer-hardware',
+            omitFramerate: fpsCandidate === undefined,
+          };
         }
-        const quantizerSupported = options.allowQuantizer
-          ? await check({
-              codec: codecStr,
-              width: options.width,
-              height: options.height,
-              bitrateMode: 'quantizer',
-              framerate: options.fps,
-              hardwareAcceleration: hwAccel,
-              ...(latencyMode ? { latencyMode } : {}),
-            })
-          : false;
-        return {
-          fullCodecString: codecStr,
-          hardwareAcceleration: hwAccel,
-          latencyMode,
-          quantizerSupported,
-          fellBackToSoftware:
-            options.hardwareAcceleration === 'prefer-hardware' && hwAccel !== 'prefer-hardware',
-        };
       }
     }
   }

@@ -403,4 +403,41 @@ describe('resolveExecutionRoute', () => {
     );
     assert.equal(gpuAuto.hardwareAcceleration, 'no-preference');
   });
+
+  it('handles MediaFoundation >1080p60 static framerate rejection without losing HW route', async () => {
+    const mfQuirkEnv = makeEnv();
+    mfQuirkEnv.VideoEncoder = {
+      isConfigSupported: async (cfg) => {
+        if (cfg.hardwareAcceleration === 'prefer-hardware') {
+          // Mimics Windows MediaFoundation rejecting prefer-hardware when framerate > 30 is pinned
+          return { supported: cfg.framerate === undefined || cfg.framerate <= 30 };
+        }
+        return { supported: true };
+      },
+    };
+
+    const caps = await detectBrowserCapabilities(
+      { targetWidth: 2560, targetHeight: 1440, targetFps: 60.31, bitrateBps: 15_976_000 },
+      mfQuirkEnv,
+    );
+    assert.equal(caps.h264.hardware, true);
+    assert.equal(caps.av1.hardware, true);
+
+    const negotiated = await negotiateEncoderConfig(
+      {
+        codec: 'av1',
+        width: 2560,
+        height: 1440,
+        fps: 60,
+        bitrateBps: 15_976_000,
+        hardwareAcceleration: 'prefer-hardware',
+        bitrateMode: 'variable',
+        allowQuantizer: false,
+      },
+      mfQuirkEnv,
+    );
+    assert.equal(negotiated.hardwareAcceleration, 'prefer-hardware');
+    assert.equal(negotiated.omitFramerate, true);
+    assert.equal(negotiated.fellBackToSoftware, false);
+  });
 });

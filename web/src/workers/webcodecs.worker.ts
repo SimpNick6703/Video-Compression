@@ -323,11 +323,11 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
       allowGpuAuto: req.enginePreference !== 'ffmpeg-wasm',
     });
 
-    if (pass.passIndex === 1 && negotiated.fellBackToSoftware) {
+    if (pass.passIndex === 1 && negotiated.hardwareAcceleration === 'prefer-software' && tier === 'webcodecs-hw') {
       post({
         type: 'warning',
         jobId,
-        message: `Hardware encoder rejected ${plan.targetWidth}x${plan.targetHeight} @ ${targetFpsRounded} fps (${codec.toUpperCase()}); switched to WebCodecs ${negotiated.hardwareAcceleration} fallback.`,
+        message: `Hardware encoder rejected ${plan.targetWidth}x${plan.targetHeight} (${codec.toUpperCase()}); switched to WebCodecs software fallback.`,
       });
     }
 
@@ -370,7 +370,9 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
           }
         : {}),
       onEncoderConfig: (config) => {
-        config.framerate = targetFpsRounded;
+        if (!negotiated.omitFramerate) {
+          config.framerate = targetFpsRounded;
+        }
         activeBitrateMode = config.bitrateMode;
       },
       onEncodedPacket: (packet) => {
@@ -571,7 +573,12 @@ async function runWebCodecsPass(req: WorkerStartRequest, pass: PassOptions): Pro
       outputBytes,
       elapsedMs,
       avgFps: Math.round(avgFps * 10) / 10,
-      tierUsed: negotiated.hardwareAcceleration === 'prefer-software' ? 'webcodecs-sw' : tier,
+      tierUsed:
+        negotiated.hardwareAcceleration === 'prefer-software'
+          ? 'webcodecs-sw'
+          : negotiated.hardwareAcceleration === 'prefer-hardware'
+            ? 'webcodecs-hw'
+            : tier,
       codecUsed: codec,
       hdrHandlingUsed: plan.hdrHandling,
       targetMet,

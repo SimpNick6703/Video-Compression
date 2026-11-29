@@ -68,6 +68,7 @@ type WorkerResponseMessage =
 interface CompressorState {
     file: File | null;
     metadata: VideoMetadata | null;
+    deviceCapabilities: BrowserCapabilities | null;
     capabilities: BrowserCapabilities | null;
     targetMb: number;
     isCustomTarget: boolean;
@@ -88,6 +89,7 @@ interface CompressorState {
     lastCompletedPlan: OptimalPlan | null;
     lastResult: CompressionResult | null;
     lastProbeKey: string | null;
+    probeSeq: number;
     lastSafetyFactor: number;
     lastAudioKbps: number;
 }
@@ -154,6 +156,7 @@ export function initCompressor(): void {
     const state: CompressorState = {
         file: null,
         metadata: null,
+        deviceCapabilities: null,
         capabilities: null,
         targetMb: 50,
         isCustomTarget: false,
@@ -174,6 +177,7 @@ export function initCompressor(): void {
         lastCompletedPlan: null,
         lastResult: null,
         lastProbeKey: null,
+        probeSeq: 0,
         lastSafetyFactor: BITRATE_SAFETY_FACTOR,
         lastAudioKbps: 0,
     };
@@ -333,7 +337,7 @@ export function initCompressor(): void {
     }
 
     function renderCapabilityBadges(): void {
-        const caps = state.capabilities;
+        const caps = state.deviceCapabilities ?? state.capabilities;
         if (!caps) return;
 
         const updateCodecBtn = (
@@ -362,7 +366,7 @@ export function initCompressor(): void {
         updateCodecBtn(codecAv1Btn, codecAv1Badge, caps.av1.hardware, caps.av1.software);
 
         if (engineAutoBtn && engineAutoBadge) {
-            const anyHw = caps.hevc.hardware || caps.h264.hardware;
+            const anyHw = caps.hevc.hardware || caps.h264.hardware || caps.av1.hardware;
             engineAutoBtn.classList.toggle('is-unavailable', !caps.webCodecs);
             engineAutoBadge.classList.remove('vc-badge-cyan', 'vc-badge-warn', 'vc-badge-ok');
             if (anyHw) {
@@ -539,6 +543,7 @@ export function initCompressor(): void {
 
         if (state.enginePreference === 'auto' && (needsGeometryReprobe || (!selectedCap.hardware && candidates.length > 1))) {
             state.lastProbeKey = probeKey;
+            const seq = ++state.probeSeq;
             void (async () => {
                 const probedCaps = await detectBrowserCapabilities({
                     width: meta.width,
@@ -549,7 +554,7 @@ export function initCompressor(): void {
                     targetFps: topOptimal.targetFps,
                     bitrateBps: planBitrateBps,
                 });
-                if (state.metadata !== meta || state.targetMb !== targetMb) return;
+                if (seq !== state.probeSeq || state.metadata !== meta || state.targetMb !== targetMb) return;
                 const freshCap =
                     state.codec === 'hevc'
                         ? probedCaps.hevc
@@ -603,7 +608,8 @@ export function initCompressor(): void {
                                   planBitrateBps,
                               )
                             : null;
-                    if (!hwCand || state.metadata !== meta || state.targetMb !== targetMb) {
+                    if (seq !== state.probeSeq || state.metadata !== meta || state.targetMb !== targetMb) return;
+                    if (!hwCand) {
                         state.capabilities = probedCaps;
                         const gpuAlts: string[] = [];
                         if (state.codec !== 'hevc' && probedCaps.hevc.hardware) gpuAlts.push('HEVC');
@@ -647,7 +653,7 @@ export function initCompressor(): void {
                         targetFps: hwCand.targetFps,
                         bitrateBps: planBitrateBps,
                     });
-                    if (state.metadata !== meta || state.targetMb !== targetMb) return;
+                    if (seq !== state.probeSeq || state.metadata !== meta || state.targetMb !== targetMb) return;
                     state.capabilities = reCaps;
                     state.hwAdjustedNote =
                         `Adjusted target from ${topOptimal.targetWidth}x${topOptimal.targetHeight} @ ${Math.round(topOptimal.targetFps)} fps to ` +
@@ -816,6 +822,9 @@ export function initCompressor(): void {
                 targetFps: optimal.targetFps,
             });
             state.capabilities = caps;
+            if (!state.deviceCapabilities) {
+                state.deviceCapabilities = caps;
+            }
             if (!state.codecUserSelected) {
                 const candidates = listOptimalCandidates(
                     state.targetMb,
@@ -1368,6 +1377,7 @@ export function initCompressor(): void {
     // Initial capability & cache probe on load
     updateSelectionButtons();
     void Promise.all([detectBrowserCapabilities(), refreshCacheStatus()]).then(([caps]) => {
+        state.deviceCapabilities = caps;
         state.capabilities = caps;
         if (!state.codecUserSelected && !caps.hevc.hardware) {
             if (caps.h264.hardware) state.codec = 'h264';
