@@ -199,6 +199,7 @@ export function initCompressor(): void {
     const encodeAnywayCheck = requireEl<HTMLInputElement>('vc-encode-anyway');
 
     const startBtn = requireEl<HTMLButtonElement>('vc-start-btn');
+    const actionHintEl = requireEl<HTMLElement>('vc-action-hint');
 
     const routeBanner = requireEl<HTMLElement>('vc-route-banner');
     const routeTierBadge = requireEl<HTMLElement>('vc-route-tier-badge');
@@ -437,6 +438,7 @@ export function initCompressor(): void {
 
         if (!meta || !caps) {
             if (startBtn) startBtn.disabled = true;
+            if (actionHintEl) actionHintEl.textContent = 'Select a video file to begin.';
             if (routeBanner && caps) {
                 const previewRoute = resolveExecutionRoute(caps, {
                     codec: state.codec,
@@ -516,6 +518,13 @@ export function initCompressor(): void {
         const blockedByWasmMissing = route.tier === 'ffmpeg-wasm' && !caps.wasm;
         if (startBtn) {
             startBtn.disabled = state.isRunning || blockedByTarget || blockedByWasmMissing;
+        }
+        if (actionHintEl) {
+            actionHintEl.textContent = blockedByTarget
+                ? `Already under ${targetMb} MB — check "Encode anyway" to re-encode.`
+                : blockedByWasmMissing
+                  ? 'FFmpeg WASM runtime unavailable in this context.'
+                  : `Ready to encode to ${targetMb} MB (${route.codec.toUpperCase()}).`;
         }
 
         const planBitrateBps = Math.max(4_000_000, plan.videoBitrateKbps * 1000);
@@ -876,13 +885,13 @@ export function initCompressor(): void {
         consentArtifacts.replaceChildren();
         for (const req of freshReqs) {
             const row = document.createElement('div');
-            row.className = 'vc-kv flex items-center justify-between gap-3';
+            row.className = 'vc-kv vc-artifact-row';
             const left = document.createElement('div');
             const name = document.createElement('div');
-            name.className = 'font-mono text-xs font-bold text-white';
+            name.className = 'vc-artifact-name';
             name.textContent = `${req.label} (v${req.version})`;
             const sub = document.createElement('div');
-            sub.className = 'text-xs text-slate-400';
+            sub.className = 'vc-artifact-meta';
             sub.textContent = req.cached
                 ? `Reuse cached v${req.version} (0 MB download)`
                 : `Download ~${req.sizeMb.toFixed(1)} MB and cache in browser`;

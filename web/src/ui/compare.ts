@@ -73,10 +73,10 @@ function formatMbShort(bytes: number): string {
 function appendStatChip(container: HTMLElement, label: string, value: string, highlight = false): void {
   const item = document.createElement('span');
   const labelEl = document.createElement('span');
-  labelEl.className = 'text-slate-400';
+  labelEl.className = 'vc-stat-label';
   labelEl.textContent = `${label}: `;
   const valEl = document.createElement('span');
-  valEl.className = highlight ? 'text-cyan-400 font-bold' : 'text-slate-200 font-semibold';
+  valEl.className = highlight ? 'vc-stat-val vc-stat-val-accent' : 'vc-stat-val';
   valEl.textContent = value;
   item.append(labelEl, valEl);
   container.appendChild(item);
@@ -320,10 +320,10 @@ export function initCompareModal(): CompareDialogController {
         );
         const splitWrap = document.createElement('span');
         const splitLbl = document.createElement('span');
-        splitLbl.className = 'text-slate-400';
+        splitLbl.className = 'vc-stat-label';
         splitLbl.textContent = 'Split: ';
         const splitVal = document.createElement('span');
-        splitVal.className = 'text-cyan-400 font-bold';
+        splitVal.className = 'vc-stat-val vc-stat-val-accent';
         splitVal.textContent = '50%';
         splitStatValueEl = splitVal;
         splitWrap.append(splitLbl, splitVal);

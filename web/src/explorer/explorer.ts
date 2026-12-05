@@ -4,6 +4,12 @@
  * the BPP calculator simulator, hardware priority matrix, and dataflow controls.
  */
 
+import {
+    type ArchSubTabId,
+    computeNextTabIndex,
+    resolveSectionTarget,
+} from './navigation.ts';
+
 export interface ExplorerController {
     showSection: (sectionId: string) => void;
 }
@@ -128,7 +134,7 @@ const OS_DATA: Record<OsKey, OsProfile> = {
     win: {
         title: 'Windows Execution Priority',
         icon: 'windows',
-        color: 'text-blue-400',
+        color: 'vc-tone-accent',
         chain: [
             { name: 'Nvidia NVENC', desc: 'H.265/H.264 via dedicated hardware. Needs driver 610.0 or newer, which GTX 900 and 10 series cards cannot install.', icon: 'microchip' },
             { name: 'AMD AMF', desc: "H.265/H.264 via AMD's Media Framework.", icon: 'microchip' },
@@ -140,7 +146,7 @@ const OS_DATA: Record<OsKey, OsProfile> = {
     lin: {
         title: 'Linux Execution Priority',
         icon: 'linux',
-        color: 'text-yellow-400',
+        color: 'vc-tone-warn',
         chain: [
             { name: 'Nvidia NVENC', desc: 'H.265/H.264 via dedicated hardware. Needs driver 610.0 or newer, which GTX 900 and 10 series cards cannot install.', icon: 'microchip' },
             { name: 'VA-API', desc: 'Unified API for AMD and Intel hardware acceleration.', icon: 'layer-group' },
@@ -151,7 +157,7 @@ const OS_DATA: Record<OsKey, OsProfile> = {
     mac: {
         title: 'macOS Execution Priority',
         icon: 'apple',
-        color: 'text-slate-200',
+        color: 'vc-tone-paper',
         chain: [
             { name: 'Apple VideoToolbox', desc: 'Native API for Apple Silicon, AMD, and Intel hardware.', icon: 'apple' },
             { name: 'CPU Fallback (libx265/libx264)', desc: 'Software encoding. Most compatible, but slowest.', icon: 'server' },
@@ -164,7 +170,7 @@ const DATAFLOW_PROFILES: Record<DataflowModeKey, DataflowProfile> = {
     unscaled: {
         title: 'Hardware Native Unscaled (1080p60)',
         badge: 'Direct Hardware Path',
-        badgeClass: 'bg-cyan-900/40 text-cyan-400 border-cyan-500/40',
+        badgeClass: 'vc-chip-accent',
         note: 'Zero-copy VRAM execution with zero software scaling copies.',
         summary: 'Frames are demuxed from storage and streamed as compressed NAL packets across PCIe into GPU VRAM. NVDEC decodes into CUDA surfaces, the frame scaling filter is completely bypassed (zero software pixel copies), and NVENC encodes directly on-chip. Only compressed bitstream traverses PCIe.',
         pcie: '~545 MB Total',
@@ -180,13 +186,13 @@ const DATAFLOW_PROFILES: Record<DataflowModeKey, DataflowProfile> = {
         h2dVol: '~457 MB (Stream)',
         d2hVol: '~88.5 MB (Muxed)',
         busStatus: 'Minimal (bitstream only)',
-        busStatusClass: 'text-emerald-400',
+        busStatusClass: 'vc-tone-ok',
         nodes: { storage: true, host: true, pcie: true, gpu: true },
     },
     downscaled: {
         title: 'Hardware Downscaled (Legacy 720p60 Hybrid)',
         badge: 'PCIe Roundtrip Path',
-        badgeClass: 'bg-amber-900/40 text-amber-400 border-amber-500/40',
+        badgeClass: 'vc-chip-warn',
         note: 'Legacy v1.1.6 hybrid pipeline: decoded on NVDEC, downloaded to Host RAM for CPU Lanczos scaling, and uploaded back to NVENC.',
         summary: 'Legacy v1.1.6 hybrid pipeline (CPU swscale roundtrip): NVDEC decompresses 1080p frames in VRAM. Because standard scale is a CPU software filter (libswscale), FFmpeg automatically downloads decoded frames across PCIe to Host System RAM (~44 GB D2H). The CPU runs Lanczos scaling on the host, and uploads 720p frames across PCIe back to NVENC (~19 GB H2D) for encoding.',
         pcie: '~64.4 GB Total',
@@ -202,13 +208,13 @@ const DATAFLOW_PROFILES: Record<DataflowModeKey, DataflowProfile> = {
         h2dVol: '~19.65 GB (720p)',
         d2hVol: '~44.22 GB (1080p)',
         busStatus: 'Heavy (~2.7 GB/s)',
-        busStatusClass: 'text-amber-400',
+        busStatusClass: 'vc-tone-warn',
         nodes: { storage: true, host: true, pcie: true, gpu: true },
     },
     cpu: {
         title: 'CPU Software Fallback (libx265 / libx264)',
         badge: 'Pure Host RAM Path',
-        badgeClass: 'bg-violet-900/40 text-violet-400 border-violet-500/40',
+        badgeClass: 'vc-chip-muted',
         note: 'Fully host-bound execution. No GPU silicon or PCIe bus utilization.',
         summary: 'Executed when no compatible hardware GPU encoder is available. Video decoding, Lanczos scaling, and HEVC/H.264 compression operate entirely within host CPU threads and System RAM. No frames or bitstreams cross the PCIe bus into GPU memory.',
         pcie: '0 MB',
@@ -224,13 +230,13 @@ const DATAFLOW_PROFILES: Record<DataflowModeKey, DataflowProfile> = {
         h2dVol: '0 MB (Idle)',
         d2hVol: '0 MB (Idle)',
         busStatus: 'Inactive (0 MB/s)',
-        busStatusClass: 'text-slate-500',
+        busStatusClass: 'vc-tone-muted',
         nodes: { storage: true, host: true, pcie: false, gpu: false },
     },
     zerocopy: {
         title: 'Zero-Copy GPU Active (all-GPU scaling, CUDA example)',
         badge: 'Current Implementation',
-        badgeClass: 'bg-emerald-900/40 text-emerald-400 border-emerald-500/40',
+        badgeClass: 'vc-chip-ok',
         note: 'Active current pipeline: decoded, scaled, and encoded entirely inside GPU VRAM without host RAM roundtrips.',
         summary: "The active current hardware pipeline, shown here for NVIDIA with -hwaccel cuda -hwaccel_output_format cuda and scale_cuda=-2:H:interp_algo=lanczos. Other backends follow the same shape with their native scaler (scale_vaapi, vpp_amf, vpp_qsv, scale_vt) and fall back automatically (except HDR to SDR) to an upload tier or the legacy path when an input cannot be decoded in hardware. Frames remain in GPU memory (pix_fmt: cuda) throughout the entire lifetime. Decoded by NVDEC, resized by CUDA cores directly in VRAM, and encoded by NVENC. Completely eliminates the 64 GB PCIe roundtrip.",
         pcie: '~545 MB Total',
@@ -246,7 +252,7 @@ const DATAFLOW_PROFILES: Record<DataflowModeKey, DataflowProfile> = {
         h2dVol: '~457 MB (Stream)',
         d2hVol: '~88.5 MB (Muxed)',
         busStatus: 'Minimal (bitstream only)',
-        busStatusClass: 'text-emerald-400',
+        busStatusClass: 'vc-tone-ok',
         nodes: { storage: true, host: true, pcie: true, gpu: true },
     },
 };
@@ -259,6 +265,11 @@ interface ChartBarRect {
     label: string;
 }
 
+function readCssToken(styles: CSSStyleDeclaration, prop: string, fallback: string): string {
+    const val = styles.getPropertyValue(prop).trim();
+    return val || fallback;
+}
+
 /**
  * Lightweight native Canvas 2D renderer replacing Chart.js CDN for #encodeChart.
  */
@@ -266,11 +277,6 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
     let hoverIndex = -1;
     let barRects: ChartBarRect[] = [];
 
-    const series = [
-        { label: 'Chunk 1', color: '#06b6d4', values: [240, 60] },
-        { label: 'Chunk 2', color: '#8b5cf6', values: [0, 60] },
-        { label: 'Stitch Overhead', color: '#d946ef', values: [0, 5] },
-    ];
     const rowLabels = ['Serial', 'Parallel'];
 
     const draw = (): void => {
@@ -287,6 +293,19 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
+        const styles = getComputedStyle(canvas);
+        const series = [
+            { label: 'Chunk 1', color: readCssToken(styles, '--vc-chart-1', '#9481d4'), values: [240, 60] },
+            { label: 'Chunk 2', color: readCssToken(styles, '--vc-chart-2', '#00b96b'), values: [0, 60] },
+            { label: 'Stitch Overhead', color: readCssToken(styles, '--vc-chart-3', '#f59e0b'), values: [0, 5] },
+        ];
+        const gridColor = readCssToken(styles, '--vc-chart-grid', 'rgba(244, 241, 234, 0.08)');
+        const inkColor = readCssToken(styles, '--vc-chart-ink', '#9a9389');
+        const tooltipBg = readCssToken(styles, '--vc-chart-tooltip-bg', '#2a2927');
+        const tooltipBorder = readCssToken(styles, '--vc-chart-tooltip-border', '#6c51c9');
+        const tooltipInk = readCssToken(styles, '--vc-chart-tooltip-ink', '#f4f1ea');
+        const monoFont = readCssToken(styles, '--font-mono', "'Roboto Mono', ui-monospace, monospace");
+
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
 
@@ -299,7 +318,7 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         const maxVal = 250;
 
         // Vertical grid lines
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+        ctx.strokeStyle = gridColor;
         ctx.lineWidth = 1;
         const ticks = 5;
         for (let i = 0; i <= ticks; i++) {
@@ -315,12 +334,12 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         const barH = Math.min(40, rowHeight * 0.45);
         barRects = [];
 
-        ctx.font = "12px 'JetBrains Mono', monospace";
+        ctx.font = `12px ${monoFont}`;
         ctx.textBaseline = 'middle';
 
         rowLabels.forEach((rowLabel, rowIdx) => {
             const centerY = padTop + rowHeight * (rowIdx + 0.5);
-            ctx.fillStyle = '#94a3b8';
+            ctx.fillStyle = inkColor;
             ctx.textAlign = 'right';
             ctx.fillText(rowLabel, padLeft - 12, centerY);
 
@@ -344,7 +363,7 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         });
 
         // Bottom legend
-        ctx.font = "11px 'JetBrains Mono', monospace";
+        ctx.font = `11px ${monoFont}`;
         ctx.textAlign = 'left';
         ctx.textBaseline = 'middle';
         const legendItems = series.map((s) => ({
@@ -359,7 +378,7 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         legendItems.forEach((item) => {
             ctx.fillStyle = item.color;
             ctx.fillRect(lx, ly - 5, 12, 10);
-            ctx.fillStyle = '#94a3b8';
+            ctx.fillStyle = inkColor;
             ctx.fillText(item.label, lx + 16, ly);
             lx += item.width;
         });
@@ -368,21 +387,21 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         if (hoverIndex >= 0 && hoverIndex < barRects.length) {
             const r = barRects[hoverIndex];
             const text = r.label;
-            ctx.font = "11px 'JetBrains Mono', monospace";
+            ctx.font = `11px ${monoFont}`;
             const tw = ctx.measureText(text).width + 16;
             const th = 24;
             const tx = Math.min(width - tw - 8, Math.max(8, r.x + r.w / 2 - tw / 2));
             const ty = Math.max(4, r.y - th - 6);
 
-            ctx.fillStyle = 'rgba(15, 23, 42, 0.95)';
-            ctx.strokeStyle = 'rgba(34, 211, 238, 0.5)';
+            ctx.fillStyle = tooltipBg;
+            ctx.strokeStyle = tooltipBorder;
             ctx.lineWidth = 1;
             ctx.beginPath();
             ctx.roundRect(tx, ty, tw, th, 4);
             ctx.fill();
             ctx.stroke();
 
-            ctx.fillStyle = '#e2e8f0';
+            ctx.fillStyle = tooltipInk;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(text, tx + tw / 2, ty + th / 2);
@@ -424,45 +443,103 @@ export function initExplorer(): ExplorerController {
 
     const navBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.nav-btn'));
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.content-section'));
+    const archSubTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-arch-tab]'));
+    const archSubPanels = Array.from(document.querySelectorAll<HTMLElement>('[data-arch-panel]'));
 
     const chartCanvas = document.getElementById('encodeChart');
     const redrawChart =
         chartCanvas instanceof HTMLCanvasElement ? setupEncodeChart(chartCanvas) : null;
 
+    let activeArchSubTab: ArchSubTabId = 'pipeline-engine';
+
+    function setArchSubTab(subTab: ArchSubTabId): void {
+        activeArchSubTab = subTab;
+        archSubTabs.forEach((tab) => {
+            const isMatch = tab.dataset.archTab === subTab;
+            tab.classList.toggle('is-active', isMatch);
+            tab.setAttribute('aria-selected', String(isMatch));
+            tab.toggleAttribute('focusgroupstart', isMatch);
+        });
+        archSubPanels.forEach((panel) => {
+            const isMatch = panel.dataset.archPanel === subTab;
+            panel.hidden = !isMatch;
+        });
+        if (subTab === 'pipeline-engine' && redrawChart) {
+            requestAnimationFrame(redrawChart);
+        }
+        if (subTab === 'dataflow') {
+            requestAnimationFrame(updateCurrentBlock);
+        }
+    }
+
     function showSection(sectionId: string): void {
+        const resolved = resolveSectionTarget(sectionId);
         navBtns.forEach((btn) => {
-            const isMatch = btn.dataset.target === sectionId;
+            const isMatch = btn.dataset.target === resolved.topTab;
             btn.classList.toggle('tab-active', isMatch);
-            btn.classList.toggle('text-slate-400', !isMatch);
             btn.setAttribute('aria-selected', String(isMatch));
+            btn.toggleAttribute('focusgroupstart', isMatch);
         });
         sections.forEach((sec) => {
-            sec.classList.toggle('hidden-section', sec.id !== sectionId);
+            sec.classList.toggle('hidden-section', sec.id !== resolved.topTab);
         });
-        if (sectionId === 'sec-engine' && redrawChart) {
-            requestAnimationFrame(redrawChart);
+        if (resolved.topTab === 'sec-architecture') {
+            setArchSubTab(resolved.archSubTab ?? activeArchSubTab);
         }
         requestAnimationFrame(updateCurrentBlock);
     }
 
-    navBtns.forEach((btn) => {
+    navBtns.forEach((btn, idx) => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.target;
             if (target) showSection(target);
+        });
+        btn.addEventListener('keydown', (evt) => {
+            const nextIdx = computeNextTabIndex(idx, evt.key, navBtns.length);
+            if (nextIdx !== idx) {
+                evt.preventDefault();
+                const nextBtn = navBtns[nextIdx];
+                nextBtn.focus();
+                if (nextBtn.dataset.target) showSection(nextBtn.dataset.target);
+            }
+        });
+    });
+
+    archSubTabs.forEach((tab, idx) => {
+        tab.addEventListener('click', () => {
+            const subTab = tab.dataset.archTab as ArchSubTabId | undefined;
+            if (subTab) setArchSubTab(subTab);
+        });
+        tab.addEventListener('keydown', (evt) => {
+            const nextIdx = computeNextTabIndex(idx, evt.key, archSubTabs.length);
+            if (nextIdx !== idx) {
+                evt.preventDefault();
+                const nextTab = archSubTabs[nextIdx];
+                nextTab.focus();
+                const subTab = nextTab.dataset.archTab as ArchSubTabId | undefined;
+                if (subTab) setArchSubTab(subTab);
+            }
         });
     });
 
     document.querySelectorAll<HTMLElement>('[data-nav-target]').forEach((trigger) => {
         trigger.addEventListener('click', () => {
             const target = trigger.dataset.navTarget;
-            if (target) {
-                showSection(target);
-                window.scrollTo({ top: 0 });
+            if (!target) return;
+            const resolved = resolveSectionTarget(target);
+            showSection(target);
+            if (resolved.scrollTargetId) {
+                const el = document.getElementById(resolved.scrollTargetId);
+                if (el) {
+                    requestAnimationFrame(() => el.scrollIntoView());
+                    return;
+                }
             }
+            window.scrollTo({ top: 0 });
         });
     });
 
-    // Deep links (e.g. #sec-comparison-matrix) open the tab that contains the target.
+    // Deep links (e.g. #sec-comparison-matrix) open the tab and sub-tab that contain the target.
     function revealHashTarget(): void {
         const rawHash = window.location.hash.slice(1);
         if (!rawHash) return;
@@ -472,13 +549,23 @@ export function initExplorer(): ExplorerController {
         } catch {
             id = rawHash;
         }
-        const target = id ? document.getElementById(id) : null;
-        const section = target ? target.closest<HTMLElement>('.content-section') : null;
-        if (!section || !target) return;
-        if (section.classList.contains('hidden-section')) {
-            showSection(section.id);
+        if (!id) return;
+        const target = document.getElementById(id);
+        const resolved = resolveSectionTarget(id);
+        if (!target && resolved.topTab === 'sec-compress' && id !== 'sec-compress') return;
+
+        showSection(id);
+        if (target) {
+            const enclosingPanel = target.closest<HTMLElement>('[data-arch-panel]');
+            const panelKey = enclosingPanel?.dataset.archPanel as ArchSubTabId | undefined;
+            if (panelKey) setArchSubTab(panelKey);
+            let ancestor: HTMLElement | null = target.parentElement;
+            while (ancestor) {
+                if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;
+                ancestor = ancestor.parentElement;
+            }
+            requestAnimationFrame(() => target.scrollIntoView());
         }
-        requestAnimationFrame(() => target.scrollIntoView());
     }
     window.addEventListener('hashchange', revealHashTarget);
 
@@ -540,24 +627,24 @@ export function initExplorer(): ExplorerController {
                 const isSafe = c.bpp >= MIN_BPP;
 
                 const tr = document.createElement('tr');
-                if (isBest) tr.className = 'bg-cyan-900/30 border-l-2 border-cyan-400';
+                if (isBest) tr.className = 'vc-row-highlight';
 
                 const tdRes = document.createElement('td');
-                tdRes.className = `px-4 py-3 ${isBest ? 'text-cyan-400 font-bold' : ''}`;
+                tdRes.className = isBest ? 'vc-cell vc-tone-accent font-bold' : 'vc-cell';
                 tdRes.textContent = `${c.w}x${c.h}`;
 
                 const tdFps = document.createElement('td');
-                tdFps.className = 'px-4 py-3';
+                tdFps.className = 'vc-cell';
                 tdFps.textContent = String(c.f);
 
                 const tdBpp = document.createElement('td');
-                tdBpp.className = `px-4 py-3 ${isSafe ? 'text-emerald-400' : 'text-rose-400'}`;
+                tdBpp.className = `vc-cell ${isSafe ? 'vc-tone-ok' : 'vc-tone-danger'}`;
                 tdBpp.textContent = c.bpp.toFixed(4);
 
                 const tdStatus = document.createElement('td');
-                tdStatus.className = 'px-4 py-3 uppercase text-[10px]';
+                tdStatus.className = 'vc-cell uppercase text-xs';
                 const statusSpan = document.createElement('span');
-                statusSpan.className = isSafe ? 'text-emerald-400' : 'text-rose-400';
+                statusSpan.className = isSafe ? 'vc-tone-ok' : 'vc-tone-danger';
                 statusSpan.textContent = isSafe ? 'Pass' : 'Fail';
                 tdStatus.appendChild(statusSpan);
 
@@ -568,24 +655,18 @@ export function initExplorer(): ExplorerController {
 
         const conc = document.getElementById('calc-conclusion');
         if (conc && best) {
-            conc.classList.remove(
-                'hidden',
-                'border-emerald-500',
-                'bg-emerald-900/20',
-                'border-amber-500',
-                'bg-amber-900/20',
-            );
+            conc.classList.remove('hidden', 'vc-notice-ok', 'vc-notice-warn');
             conc.replaceChildren();
             const lead = document.createElement('strong');
             const detail = document.createElement('strong');
             detail.textContent = `${best.w}x${best.h} @ ${best.f}fps`;
 
             if (best.bpp >= MIN_BPP) {
-                conc.classList.add('border-emerald-500', 'bg-emerald-900/20');
+                conc.classList.add('vc-notice-ok');
                 lead.textContent = 'Quality Pass:';
                 conc.append(lead, ' Script will use ', detail, '. Clarity threshold maintained.');
             } else {
-                conc.classList.add('border-amber-500', 'bg-amber-900/20');
+                conc.classList.add('vc-notice-warn');
                 lead.textContent = 'Downscale Required:';
                 conc.append(lead, ' Target size is too restrictive. Scaling to ', detail, ' to avoid pixelation.');
             }
@@ -621,27 +702,23 @@ export function initExplorer(): ExplorerController {
 
         profile.chain.forEach((entry, index) => {
             const row = document.createElement('div');
-            row.className = `flex items-center p-4 bg-slate-800/50 rounded-lg border border-slate-700 hover:border-slate-500 transition-all ${
-                index === 0 ? 'ring-1 ring-cyan-500/30' : ''
-            }`;
+            row.className = `vc-chain-row${index === 0 ? ' is-primary' : ''}`;
 
             const badge = document.createElement('div');
-            badge.className = `w-8 h-8 shrink-0 rounded-full ${
-                index === 0 ? 'bg-cyan-500 text-slate-900' : 'bg-slate-700 text-white'
-            } flex items-center justify-center font-bold text-sm mr-4`;
+            badge.className = `vc-chain-num${index === 0 ? ' is-primary' : ''}`;
             badge.textContent = String(index + 1);
 
             const body = document.createElement('div');
-            body.className = 'flex-grow';
+            body.className = 'vc-chain-body';
             const title = document.createElement('div');
-            title.className = 'font-bold text-white font-mono text-sm';
+            title.className = 'vc-chain-title';
             title.textContent = entry.name;
             const desc = document.createElement('div');
-            desc.className = 'text-xs text-slate-400';
+            desc.className = 'vc-chain-desc';
             desc.textContent = entry.desc;
             body.append(title, desc);
 
-            const icon = createSvgIcon(entry.icon, 'text-slate-600 text-xl ml-4');
+            const icon = createSvgIcon(entry.icon, 'vc-chain-icon');
             row.append(badge, body, icon);
             priorityChain.appendChild(row);
         });
@@ -651,11 +728,10 @@ export function initExplorer(): ExplorerController {
     osBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
             osBtns.forEach((other) => {
-                other.classList.remove('os-btn-active');
-                other.classList.add('bg-slate-800', 'border-slate-600');
+                const isMatch = other === btn;
+                other.classList.toggle('os-btn-active', isMatch);
+                other.setAttribute('aria-pressed', String(isMatch));
             });
-            btn.classList.remove('bg-slate-800', 'border-slate-600');
-            btn.classList.add('os-btn-active');
             const key = btn.id.replace('btn-', '') as OsKey;
             if (key in OS_DATA) renderChain(key);
         });
@@ -790,8 +866,17 @@ export function initExplorer(): ExplorerController {
     }
 
     function updateCurrentBlock(): void {
-        const dataflow = document.getElementById('sec-dataflow');
-        if (!subnavBlocks.length || !dataflow || dataflow.classList.contains('hidden-section')) return;
+        const archSection = document.getElementById('sec-architecture');
+        const dataflowPanel = document.getElementById('arch-panel-dataflow');
+        if (
+            !subnavBlocks.length ||
+            !archSection ||
+            archSection.classList.contains('hidden-section') ||
+            !dataflowPanel ||
+            dataflowPanel.hidden
+        ) {
+            return;
+        }
         const marker = window.innerHeight * 0.35;
         const atBottom =
             window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
