@@ -73,11 +73,15 @@
                 Video-Compression
             </button>
 
-            <nav aria-label="Primary">
+            <nav class="header-nav" aria-label="Primary">
                 <div class="nav-tabs" role="tablist" aria-label="Primary">
                     <button type="button" id="nav-tab-arch" data-target="sec-architecture" class="nav-btn nav-tab tab-active" role="tab" aria-controls="sec-architecture" aria-selected="true" tabindex="0">Architecture</button>
+                    <button type="button" id="nav-tab-pipeline" data-target="sec-pipeline" class="nav-btn nav-tab" role="tab" aria-controls="sec-pipeline" aria-selected="false" tabindex="-1">Pipeline &amp; Engine</button>
+                    <button type="button" id="nav-tab-dataflow" data-target="sec-dataflow" class="nav-btn nav-tab" role="tab" aria-controls="sec-dataflow" aria-selected="false" tabindex="-1">Dataflow &amp; Schematics</button>
+                    <button type="button" id="nav-tab-color" data-target="sec-color" class="nav-btn nav-tab" role="tab" aria-controls="sec-color" aria-selected="false" tabindex="-1">HDR &amp; Color</button>
                     <button type="button" id="nav-tab-compress" data-target="sec-compress" class="nav-btn nav-tab" role="tab" aria-controls="sec-compress" aria-selected="false" tabindex="-1">Compress</button>
-                    <button type="button" id="nav-tab-tools" data-target="sec-tools" class="nav-btn nav-tab" role="tab" aria-controls="sec-tools" aria-selected="false" tabindex="-1">BPP &amp; Hardware</button>
+                    <button type="button" id="nav-tab-calc" data-target="sec-calc" class="nav-btn nav-tab" role="tab" aria-controls="sec-calc" aria-selected="false" tabindex="-1">BPP Calculator</button>
+                    <button type="button" id="nav-tab-hw" data-target="sec-hw" class="nav-btn nav-tab" role="tab" aria-controls="sec-hw" aria-selected="false" tabindex="-1">Hardware</button>
                 </div>
             </nav>
 
@@ -657,23 +661,28 @@
                         </article>
                     </div>
                 </div>
+            </section>
 
-                <!-- Technical Architecture Deep Dive & Sub-Tabs -->
-                <div class="arch-deep-section">
-                    <div class="section-head">
-                        <p class="hero-eyebrow">Technical Architecture</p>
-                        <h2 class="section-title">Pipeline, Dataflow &amp; Color</h2>
-                        <p class="section-lead">Inspect how the native Python + FFmpeg CLI partitions GPU encode jobs, routes frames in VRAM, and preserves or tone-maps HDR streams.</p>
+            <!-- SECTION 3: PIPELINE & ENGINE -->
+            <section id="sec-pipeline" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-pipeline">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Native CLI Execution &amp; Decision Paths
+                        </div>
+                        <h2 id="pipeline-title" class="workspace-title"><span>Pipeline</span> &amp; Engine</h2>
+                        <p class="workspace-sub">Five-stage Python + FFmpeg pipeline, dual-worker hardware bitrate control, and codec/path decisions across GPU and CPU encoders.</p>
                     </div>
 
-                    <div class="arch-subnav" role="tablist" aria-label="Architecture sections">
-                        <button type="button" id="arch-tab-pipeline" class="arch-subtab is-active" data-arch-tab="pipeline-engine" role="tab" aria-controls="arch-panel-pipeline-engine" aria-selected="true" tabindex="0">Pipeline &amp; Engine</button>
-                        <button type="button" id="arch-tab-dataflow" class="arch-subtab" data-arch-tab="dataflow" role="tab" aria-controls="arch-panel-dataflow" aria-selected="false" tabindex="-1">Dataflow &amp; Schematics</button>
-                        <button type="button" id="arch-tab-color" class="arch-subtab" data-arch-tab="color" role="tab" aria-controls="arch-panel-color" aria-selected="false" tabindex="-1">HDR &amp; Color</button>
-                    </div>
-
-                <!-- SUB-TAB 1: PIPELINE & ENGINE -->
-                <div id="arch-panel-pipeline-engine" data-arch-panel="pipeline-engine" role="tabpanel" aria-labelledby="arch-tab-pipeline" tabindex="0">
+                    <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
+                        Download Native CLI
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </a>
+                </div>
                     <!-- 5-Step Native CLI Execution Pipeline (Juice v2 Dotted Schematic Panel) -->
                     <div class="pipeline-panel">
                         <div class="console-bracket">
@@ -1015,15 +1024,20 @@
                             </div>
                         </details>
                     </div>
-                </div>
+            </section>
 
-                <!-- SUB-TAB 2: DATAFLOW & SCHEMATICS -->
-                <div id="arch-panel-dataflow" data-arch-panel="dataflow" role="tabpanel" aria-labelledby="arch-tab-dataflow" tabindex="0" hidden>
-                    <div class="mb-4">
-                        <p class="df-eyebrow">Reference measurements &middot; NVIDIA GPU &middot; 1080p60 to under 100 MB</p>
-                        <h3 class="df-title">Pipeline Dataflow Architecture</h3>
-                        <p class="df-lead">How compressed packets and raw frames move between storage, system memory, the PCIe bus, and the GPU, and why keeping every frame on the GPU matters when downscaling. Converting HDR to SDR still passes frames through the CPU; see <a href="#sec-color-tonemap" class="vc-link-inline">HDR &amp; Color</a>.</p>
+            <!-- SECTION 4: DATAFLOW & SCHEMATICS -->
+            <section id="sec-dataflow" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-dataflow">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Reference Measurements &middot; NVIDIA GPU &middot; 1080p60 to &lt; 100 MB
+                        </div>
+                        <h2 id="dataflow-title" class="workspace-title"><span>Dataflow</span> &amp; Schematics</h2>
+                        <p class="workspace-sub">How packets and frames move between storage, RAM, PCIe, and VRAM, and why GPU scaling matters. HDR to SDR still crosses the CPU; see <a href="#sec-color-tonemap" class="vc-link-inline">HDR &amp; Color</a>.</p>
                     </div>
+                </div>
 
                     <nav id="df-subnav" class="df-subnav" aria-label="Dataflow sections">
                         <ol class="df-subnav-list">
@@ -1586,15 +1600,20 @@
                             </a>
                         </div>
                     </div>
-                </div>
+            </section>
 
-                <!-- SUB-TAB 3: HDR & COLOR -->
-                <div id="arch-panel-color" data-arch-panel="color" role="tabpanel" aria-labelledby="arch-tab-color" tabindex="0" hidden>
-                    <div class="mb-6">
-                        <p class="df-eyebrow">Background &middot; Decisions &middot; Measurements</p>
-                        <h3 class="df-title">HDR, Color Depth and Codecs</h3>
-                        <p class="df-lead">These three properties of a video decide whether it can stay HDR, whether it can stay on the GPU, and how long compressing it takes.</p>
+            <!-- SECTION 5: HDR & COLOR -->
+            <section id="sec-color" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-color">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Background &middot; Decisions &middot; Measurements
+                        </div>
+                        <h2 id="color-title" class="workspace-title"><span>HDR</span> &amp; Color</h2>
+                        <p class="workspace-sub">Codec selection, 8-bit vs 10-bit depth, dynamic range preservation, and measured tone-mapping overhead.</p>
                     </div>
+                </div>
 
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="df-stat">
@@ -1962,116 +1981,108 @@ format=gbrpf32le</pre>
                             </div>
                         </div>
                     </div>
-                </div>
-                </div>
             </section>
 
-            <!-- SECTION 3: BPP & HARDWARE TOOLS -->
-            <section id="sec-tools" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-tools">
+            <!-- SECTION 6: BPP CALCULATOR -->
+            <section id="sec-calc" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-calc">
                 <div class="workspace-header">
                     <div>
                         <div class="eyebrow">
                             <span class="eyebrow-dot" aria-hidden="true"></span>
-                            Interactive Planners &amp; Device Fallback Matrix
+                            Bits-Per-Pixel Planner &middot; Threshold &ge; 0.04
                         </div>
-                        <h2 id="tools-title" class="workspace-title"><span>BPP Simulator</span> &amp; Hardware</h2>
-                        <p class="workspace-sub">Inspect how target size drives resolution/FPS scaling above 0.04 BPP, and how hardware encoders cascade per OS.</p>
+                        <h2 id="calc-heading" class="workspace-title"><span>BPP</span> Calculator</h2>
+                        <p class="workspace-sub">Inspect how target size drives resolution and FPS scaling to keep Bits-Per-Pixel at or above <span class="font-mono vc-tone-ok font-bold">0.04</span>.</p>
                     </div>
                 </div>
 
-                <div class="tools-stack">
-                    <!-- BPP Scaling Logic Simulator -->
-                    <section id="sec-calc" class="df-anchor" aria-labelledby="calc-heading">
-                        <div class="df-block-head">
-                            <p class="df-eyebrow">Bits-Per-Pixel Planner</p>
-                            <h3 id="calc-heading" class="df-title">BPP Scaling Logic Simulator</h3>
-                            <p class="df-lead">Ensures target bitrate yields Bits-Per-Pixel (BPP) &ge; <span class="font-mono vc-tone-ok font-bold">0.04</span>. If too restrictive, lower resolutions and framerates are evaluated automatically.</p>
-                        </div>
-
-                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                            <div class="lg:col-span-4 controls-card">
-                                <h4 class="route-title pb-2 border-b">Source Video Profile</h4>
-                                <div class="space-y-4">
-                                    <div>
-                                        <label for="calc-mb" class="control-label block mb-2">Target Size (MB)</label>
-                                        <input type="number" id="calc-mb" value="100" class="vc-input">
-                                    </div>
-                                    <div>
-                                        <label for="calc-dur" class="control-label block mb-2">Duration (Seconds)</label>
-                                        <input type="number" id="calc-dur" value="120" class="vc-input">
-                                    </div>
-                                    <div class="grid grid-cols-2 gap-3">
-                                        <div>
-                                            <label for="calc-w" class="control-label block mb-2">Width</label>
-                                            <input type="number" id="calc-w" value="2560" class="vc-input">
-                                        </div>
-                                        <div>
-                                            <label for="calc-h" class="control-label block mb-2">Height</label>
-                                            <input type="number" id="calc-h" value="1440" class="vc-input">
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label for="calc-fps" class="control-label block mb-2">Source FPS</label>
-                                        <input type="number" id="calc-fps" value="120" class="vc-input">
-                                    </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-4 controls-card">
+                        <h3 class="route-title pb-2 border-b">Source Video Profile</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="calc-mb" class="control-label block mb-2">Target Size (MB)</label>
+                                <input type="number" id="calc-mb" value="100" class="vc-input">
+                            </div>
+                            <div>
+                                <label for="calc-dur" class="control-label block mb-2">Duration (Seconds)</label>
+                                <input type="number" id="calc-dur" value="120" class="vc-input">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="calc-w" class="control-label block mb-2">Width</label>
+                                    <input type="number" id="calc-w" value="2560" class="vc-input">
+                                </div>
+                                <div>
+                                    <label for="calc-h" class="control-label block mb-2">Height</label>
+                                    <input type="number" id="calc-h" value="1440" class="vc-input">
                                 </div>
                             </div>
-
-                            <div class="lg:col-span-8 df-card p-5 vc-calc-card">
-                                <div class="flex flex-wrap justify-between items-center gap-3 pb-3 mb-4 border-b">
-                                    <h4 class="df-card-title">Logic Candidates</h4>
-                                    <span class="df-chip">Threshold: BPP &ge; 0.04</span>
-                                </div>
-                                <div class="overflow-x-auto vc-calc-table-wrap">
-                                    <table class="df-table">
-                                        <thead>
-                                            <tr>
-                                                <th scope="col">Resolution</th>
-                                                <th scope="col">FPS</th>
-                                                <th scope="col">Calculated BPP</th>
-                                                <th scope="col">Status</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody id="calc-results"></tbody>
-                                    </table>
-                                </div>
-                                <div id="calc-conclusion" class="vc-notice mt-4"></div>
+                            <div>
+                                <label for="calc-fps" class="control-label block mb-2">Source FPS</label>
+                                <input type="number" id="calc-fps" value="120" class="vc-input">
                             </div>
                         </div>
-                    </section>
+                    </div>
 
-                    <!-- Hardware Priority Matrix -->
-                    <section id="sec-hw" class="df-anchor" aria-labelledby="hw-heading">
-                        <div class="df-block-head">
-                            <p class="df-eyebrow">Native CLI Fallback Chain</p>
-                            <h3 id="hw-heading" class="df-title">Hardware Priority Matrix</h3>
-                            <p class="df-lead">Probes hardware availability with a dummy encode in fixed order and selects the first working encoder, falling back to CPU last.</p>
+                    <div class="lg:col-span-8 df-card p-5 vc-calc-card">
+                        <div class="flex flex-wrap justify-between items-center gap-3 pb-3 mb-4 border-b">
+                            <h3 class="df-card-title">Logic Candidates</h3>
+                            <span class="df-chip">Threshold: BPP &ge; 0.04</span>
                         </div>
+                        <div class="overflow-x-auto vc-calc-table-wrap">
+                            <table class="df-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Resolution</th>
+                                        <th scope="col">FPS</th>
+                                        <th scope="col">Calculated BPP</th>
+                                        <th scope="col">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="calc-results"></tbody>
+                            </table>
+                        </div>
+                        <div id="calc-conclusion" class="vc-notice mt-4"></div>
+                    </div>
+                </div>
+            </section>
 
-                        <div class="flex flex-wrap gap-3 mb-4" role="group" aria-label="Operating system selector">
-                            <button type="button" id="btn-win" class="os-btn os-btn-active" aria-pressed="true">
-                                <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.2L21 2.8V11.5H11.5V4.2ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.8V12.5Z"/></svg>
-                                WIN32
-                            </button>
-                            <button type="button" id="btn-lin" class="os-btn" aria-pressed="false">
-                                <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C9.8 2 8.5 3.7 8.5 6.2C8.5 7.7 8.9 9 8.2 10.2C7.1 12 5.5 14 5.5 16.5C5.5 19 7.6 21 12 21C16.4 21 18.5 19 18.5 16.5C18.5 14 16.9 12 15.8 10.2C15.1 9 15.5 7.7 15.5 6.2C15.5 3.7 14.2 2 12 2Z"/></svg>
-                                LINUX
-                            </button>
-                            <button type="button" id="btn-mac" class="os-btn" aria-pressed="false">
-                                <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7C16.4 10.3 18.3 9.1 18.4 9C17.3 7.4 15.6 7.2 15 7.1C13.6 7 12.2 8 11.5 8C10.8 8 9.7 7.1 8.5 7.1C7 7.1 5.6 8 4.8 9.4C3.2 12.2 4.4 16.3 5.9 18.5C6.7 19.6 7.6 20.8 8.8 20.8C10 20.7 10.4 20 11.8 20C13.2 20 13.6 20.8 14.8 20.7C16.1 20.7 16.9 19.6 17.6 18.5C18.5 17.2 18.9 16 18.9 15.9C18.8 15.9 16.4 15 16.4 12.7ZM14.1 5.6C14.7 4.8 15.2 3.8 15 2.7C14.1 2.7 12.9 3.3 12.3 4.1C11.7 4.8 11.2 5.9 11.4 6.9C12.4 7 13.5 6.4 14.1 5.6Z"/></svg>
-                                MACOS
-                            </button>
+            <!-- SECTION 7: HARDWARE PRIORITY MATRIX -->
+            <section id="sec-hw" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-hw">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Native CLI Fallback Chain
                         </div>
+                        <h2 id="hw-heading" class="workspace-title"><span>Hardware</span> Priority Matrix</h2>
+                        <p class="workspace-sub">Probes hardware availability with a dummy encode in fixed order and selects the first working encoder, falling back to CPU last.</p>
+                    </div>
+                </div>
 
-                        <div class="controls-card">
-                            <h4 id="os-title" class="route-title pb-3 border-b">Windows Priority</h4>
-                            <div id="priority-chain" class="space-y-3"></div>
-                            <div class="vc-notice flex gap-3 items-start">
-                                <svg class="vc-icon vc-tone-accent mt-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                                <p id="os-note"></p>
-                            </div>
-                        </div>
-                    </section>
+                <div class="flex flex-wrap gap-3 mb-4" role="group" aria-label="Operating system selector">
+                    <button type="button" id="btn-win" class="os-btn os-btn-active" aria-pressed="true">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.2L21 2.8V11.5H11.5V4.2ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.8V12.5Z"/></svg>
+                        WIN32
+                    </button>
+                    <button type="button" id="btn-lin" class="os-btn" aria-pressed="false">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C9.8 2 8.5 3.7 8.5 6.2C8.5 7.7 8.9 9 8.2 10.2C7.1 12 5.5 14 5.5 16.5C5.5 19 7.6 21 12 21C16.4 21 18.5 19 18.5 16.5C18.5 14 16.9 12 15.8 10.2C15.1 9 15.5 7.7 15.5 6.2C15.5 3.7 14.2 2 12 2Z"/></svg>
+                        LINUX
+                    </button>
+                    <button type="button" id="btn-mac" class="os-btn" aria-pressed="false">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7C16.4 10.3 18.3 9.1 18.4 9C17.3 7.4 15.6 7.2 15 7.1C13.6 7 12.2 8 11.5 8C10.8 8 9.7 7.1 8.5 7.1C7 7.1 5.6 8 4.8 9.4C3.2 12.2 4.4 16.3 5.9 18.5C6.7 19.6 7.6 20.8 8.8 20.8C10 20.7 10.4 20 11.8 20C13.2 20 13.6 20.8 14.8 20.7C16.1 20.7 16.9 19.6 17.6 18.5C18.5 17.2 18.9 16 18.9 15.9C18.8 15.9 16.4 15 16.4 12.7ZM14.1 5.6C14.7 4.8 15.2 3.8 15 2.7C14.1 2.7 12.9 3.3 12.3 4.1C11.7 4.8 11.2 5.9 11.4 6.9C12.4 7 13.5 6.4 14.1 5.6Z"/></svg>
+                        MACOS
+                    </button>
+                </div>
+
+                <div class="controls-card">
+                    <h3 id="os-title" class="route-title pb-3 border-b">Windows Priority</h3>
+                    <div id="priority-chain" class="space-y-3"></div>
+                    <div class="vc-notice flex gap-3 items-start">
+                        <svg class="vc-icon vc-tone-accent mt-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        <p id="os-note"></p>
+                    </div>
                 </div>
             </section>
         </main>

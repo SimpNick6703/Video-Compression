@@ -265,7 +265,7 @@ img, svg, video, canvas {
 .site-header {
     position: relative;
     z-index: 20;
-    height: 48px;
+    min-height: 48px;
     border-bottom: 1px solid var(--border);
     background: rgba(13, 14, 18, 0.92);
     backdrop-filter: blur(8px);
@@ -273,14 +273,14 @@ img, svg, video, canvas {
 
 .header-inner {
     width: 100%;
-    max-width: 1280px;
-    height: 100%;
+    max-width: 1340px;
+    min-height: 48px;
     margin: 0 auto;
-    padding: 0 28px;
+    padding: 0 24px;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 20px;
+    gap: 14px;
 }
 
 .app-shell {
@@ -297,11 +297,12 @@ img, svg, video, canvas {
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    font-size: 15px;
+    font-size: 14.5px;
     font-weight: 600;
     color: var(--ink-primary);
     letter-spacing: -0.02em;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .brand:hover {
@@ -321,28 +322,26 @@ img, svg, video, canvas {
     flex-shrink: 0;
 }
 
+.header-nav {
+    min-width: 0;
+}
+
 .nav-tabs {
     display: flex;
     align-items: center;
-    gap: 10px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.nav-tabs::-webkit-scrollbar {
-    display: none;
+    gap: 4px;
 }
 
 .nav-tab {
     position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    height: 32px;
-    padding: 0 12px;
+    gap: 6px;
+    min-height: 30px;
+    padding: 4px 10px;
     border-radius: 6px;
     border: 1px solid transparent;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--ink-muted);
     white-space: nowrap;
@@ -1991,74 +1990,34 @@ dialog::backdrop {
     color: var(--ink-muted);
 }
 
-/* ==========================================================================
-   ARCHITECTURE & BPP/HARDWARE SECTIONS (Juice v2 Tokens)
-   ========================================================================== */
-.arch-deep-section {
-    padding-top: 52px;
-}
-
-.arch-subnav {
-    margin: 28px 0 24px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 12px;
-    overflow-x: auto;
-    scrollbar-width: none;
-}
-
-.arch-subnav::-webkit-scrollbar {
-    display: none;
-}
-
-.arch-subtab {
-    position: relative;
-    height: 34px;
-    padding: 0 14px;
-    border-radius: 6px;
-    border: 1px solid transparent;
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--ink-muted);
-    white-space: nowrap;
-    flex: none;
-    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
-}
-
-.arch-subtab:hover {
-    color: var(--ink-primary);
-}
-
-.arch-subtab[aria-selected="true"],
-.arch-subtab.is-active {
-    background: var(--bg-card);
-    border-color: var(--border);
-    color: var(--ink-primary);
-}
-
-.arch-subtab[aria-selected="true"]::before,
-.arch-subtab.is-active::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--cyan);
-    box-shadow: 0 0 8px rgba(80, 201, 238, 0.55);
-    flex-shrink: 0;
-}
-
-.arch-subtab[aria-selected="true"]::after,
-.arch-subtab.is-active::after {
-    content: '';
-    position: absolute;
-    left: 10px;
-    right: 10px;
-    bottom: -1px;
-    border-block-end: 2px solid var(--cyan);
+/* Prevent CSS grid / flex items from blowing past 100% viewport width on mobile */
+:where(
+    .grid,
+    .tier-grid,
+    .stage-row,
+    .arch-engine-grid,
+    .workspace-grid,
+    .flow-strip,
+    .preset-grid,
+    .codec-grid,
+    .engine-grid,
+    .df-domains,
+    .df-steps,
+    .df-bay-grid,
+    .metric-grid
+) > *,
+.content-section,
+.df-card,
+.controls-card,
+.route-card,
+.chart-card,
+.engine-card,
+.df-path-card,
+.df-step,
+.df-bay,
+.df-cell,
+.df-stat {
+    min-width: 0;
 }
 
 /* Dotted Pipeline Schematic Panel (Juice v2) */
@@ -2529,7 +2488,7 @@ dialog::backdrop {
     border-radius: var(--r-tile);
     padding: 14px 16px;
 }
-.df-bay-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.df-bay-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
 .df-bay-title { font-weight: 500; color: var(--ink-paper); font-size: 13px; }
 .df-bay-head .df-chip { margin-left: auto; }
 .df-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; background: var(--accent-brand); }
@@ -2764,12 +2723,6 @@ dialog::backdrop {
 .df-meter-warn { background: var(--state-amber); }
 
 /* BPP Simulator & Hardware Priority Matrix */
-.tools-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 32px;
-}
-
 .vc-calc-card {
     display: flex;
     flex-direction: column;
@@ -2971,8 +2924,31 @@ dialog::backdrop {
     background: var(--bg-page);
 }
 
-/* Responsive Breakpoints (Juice v2) */
+/* Responsive Breakpoints (Juice v2 + Mobile Optimization) */
 @media (max-width: 1120px) {
+    .site-header {
+        height: auto;
+        padding: 10px 0;
+    }
+
+    .header-inner {
+        padding: 0 18px;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .header-nav {
+        order: 3;
+        width: 100%;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-subtle);
+    }
+
+    .nav-tabs {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
     .tier-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -2997,34 +2973,78 @@ dialog::backdrop {
 }
 
 @media (max-width: 780px) {
-    .site-header {
-        height: auto;
-        padding: 10px 0;
-    }
-
-    .header-inner {
-        padding: 0 16px;
-        flex-wrap: wrap;
-    }
-
     .app-shell {
-        padding: 16px 16px 40px;
-    }
-
-    .nav-tabs {
-        order: 3;
-        width: 100%;
-        padding-top: 6px;
-        justify-content: flex-start;
+        padding: 16px 14px 40px;
     }
 
     .hero {
-        padding: 24px 0 20px;
+        padding: 20px 0 18px;
+    }
+
+    .hero-title {
+        font-size: clamp(28px, 8vw, 38px);
+    }
+
+    .upload-section {
+        padding: 36px 0 24px;
     }
 
     .workspace-header {
         flex-direction: column;
         align-items: flex-start;
+    }
+
+    .pipeline-panel {
+        padding: 16px 12px;
+    }
+
+    .console-bracket {
+        padding: 10px 10px;
+    }
+
+    .console-box {
+        padding: 14px;
+    }
+
+    .controls-card,
+    .route-card,
+    .chart-card,
+    .engine-card,
+    .df-path-card,
+    .df-card.p-5 {
+        padding: 14px;
+    }
+
+    .df-code {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .df-pre {
+        font-size: 10.5px;
+    }
+
+    .df-table th,
+    .df-table td {
+        padding: 8px 10px;
+        font-size: 11px;
+    }
+
+    .df-table th[scope="row"] {
+        position: static;
+        white-space: normal;
+        min-width: 8rem;
+    }
+
+    .df-table.df-table-text td {
+        min-width: 7rem;
+    }
+
+    .vc-dialog,
+    .vc-compare-dialog {
+        width: calc(100vw - 16px);
+        max-width: calc(100vw - 16px);
+        padding: 14px;
     }
 
     .preset-grid {
@@ -3045,6 +3065,36 @@ dialog::backdrop {
     }
 }
 
+@media (max-width: 540px) {
+    .cli-usage {
+        white-space: normal;
+        word-break: break-word;
+        text-align: left;
+    }
+
+    .hero-actions {
+        width: 100%;
+    }
+
+    .hero-actions .btn-primary,
+    .hero-actions .btn-cli-link {
+        flex: 1 1 180px;
+        justify-content: center;
+    }
+
+    .df-bay-grid,
+    .metric-grid,
+    #dataflow-mode-btns.grid-cols-2,
+    #sec-assumptions .grid-cols-2,
+    #sec-topology-rack .grid-cols-2 {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .chart-container {
+        height: 240px;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {
         animation: none !important;
@@ -3062,17 +3112,13 @@ dialog::backdrop {
 
 @media (forced-colors: active) {
     .nav-tab[aria-selected="true"],
-    .nav-tab.tab-active,
-    .arch-subtab[aria-selected="true"],
-    .arch-subtab.is-active {
+    .nav-tab.tab-active {
         border: 2px solid Highlight;
         color: Highlight;
     }
 
     .nav-tab[aria-selected="true"]::after,
-    .nav-tab.tab-active::after,
-    .arch-subtab[aria-selected="true"]::after,
-    .arch-subtab.is-active::after {
+    .nav-tab.tab-active::after {
         border-block-end-color: Highlight;
     }
 

@@ -5,7 +5,6 @@
  */
 
 import {
-    type ArchSubTabId,
     computeNextTabIndex,
     resolveHashRoute,
     resolveSectionTarget,
@@ -310,8 +309,8 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
 
-        const padLeft = 78;
-        const padRight = 24;
+        const padLeft = width < 420 ? 58 : 78;
+        const padRight = width < 420 ? 14 : 24;
         const padTop = 28;
         const padBottom = 56;
         const plotW = Math.max(40, width - padLeft - padRight);
@@ -444,15 +443,10 @@ export function initExplorer(): ExplorerController {
 
     const navBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.nav-btn'));
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.content-section'));
-    const archSubTabs = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-arch-tab]'));
-    const archSubPanels = Array.from(document.querySelectorAll<HTMLElement>('[data-arch-panel]'));
 
     const chartCanvas = document.getElementById('encodeChart');
     const redrawChart =
         chartCanvas instanceof HTMLCanvasElement ? setupEncodeChart(chartCanvas) : null;
-    if (redrawChart) {
-        requestAnimationFrame(redrawChart);
-    }
 
     const heroBars = document.getElementById('heroBars');
     if (heroBars && heroBars.childElementCount === 0) {
@@ -473,28 +467,6 @@ export function initExplorer(): ExplorerController {
         requestAnimationFrame(() => heroBars.classList.add('is-loaded'));
     }
 
-    let activeArchSubTab: ArchSubTabId = 'pipeline-engine';
-
-    function setArchSubTab(subTab: ArchSubTabId): void {
-        activeArchSubTab = subTab;
-        archSubTabs.forEach((tab) => {
-            const isMatch = tab.dataset.archTab === subTab;
-            tab.classList.toggle('is-active', isMatch);
-            tab.setAttribute('aria-selected', String(isMatch));
-            tab.tabIndex = isMatch ? 0 : -1;
-        });
-        archSubPanels.forEach((panel) => {
-            const isMatch = panel.dataset.archPanel === subTab;
-            panel.hidden = !isMatch;
-        });
-        if (subTab === 'pipeline-engine' && redrawChart) {
-            requestAnimationFrame(redrawChart);
-        }
-        if (subTab === 'dataflow') {
-            requestAnimationFrame(updateCurrentBlock);
-        }
-    }
-
     function showSection(sectionId: string): void {
         const resolved = resolveSectionTarget(sectionId);
         navBtns.forEach((btn) => {
@@ -506,10 +478,12 @@ export function initExplorer(): ExplorerController {
         sections.forEach((sec) => {
             sec.classList.toggle('hidden-section', sec.id !== resolved.topTab);
         });
-        if (resolved.topTab === 'sec-architecture') {
-            setArchSubTab(resolved.archSubTab ?? activeArchSubTab);
+        if (resolved.topTab === 'sec-pipeline' && redrawChart) {
+            requestAnimationFrame(redrawChart);
         }
-        requestAnimationFrame(updateCurrentBlock);
+        if (resolved.topTab === 'sec-dataflow') {
+            requestAnimationFrame(updateCurrentBlock);
+        }
     }
 
     navBtns.forEach((btn, idx) => {
@@ -524,23 +498,6 @@ export function initExplorer(): ExplorerController {
                 const nextBtn = navBtns[nextIdx];
                 nextBtn.focus();
                 if (nextBtn.dataset.target) showSection(nextBtn.dataset.target);
-            }
-        });
-    });
-
-    archSubTabs.forEach((tab, idx) => {
-        tab.addEventListener('click', () => {
-            const subTab = tab.dataset.archTab as ArchSubTabId | undefined;
-            if (subTab) setArchSubTab(subTab);
-        });
-        tab.addEventListener('keydown', (evt) => {
-            const nextIdx = computeNextTabIndex(idx, evt.key, archSubTabs.length);
-            if (nextIdx !== idx) {
-                evt.preventDefault();
-                const nextTab = archSubTabs[nextIdx];
-                nextTab.focus();
-                const subTab = nextTab.dataset.archTab as ArchSubTabId | undefined;
-                if (subTab) setArchSubTab(subTab);
             }
         });
     });
@@ -562,7 +519,7 @@ export function initExplorer(): ExplorerController {
         });
     });
 
-    // Deep links (e.g. #sec-comparison-matrix) open the tab and sub-tab that contain the target.
+    // Deep links (e.g. #sec-comparison-matrix) open the tab that contains the target.
     function revealHashTarget(): void {
         const rawHash = window.location.hash.slice(1);
         if (!rawHash) return;
@@ -575,14 +532,10 @@ export function initExplorer(): ExplorerController {
         if (!id) return;
         const target = document.getElementById(id);
         const enclosingSection = target?.closest<HTMLElement>('.content-section')?.id;
-        const enclosingPanel = target?.closest<HTMLElement>('[data-arch-panel]')?.dataset.archPanel;
-        const resolved = resolveHashRoute(id, enclosingSection, enclosingPanel);
+        const resolved = resolveHashRoute(id, enclosingSection);
         if (!resolved) return;
 
         showSection(resolved.topTab);
-        if (resolved.topTab === 'sec-architecture' && resolved.archSubTab) {
-            setArchSubTab(resolved.archSubTab);
-        }
         if (target) {
             let ancestor: HTMLElement | null = target.parentElement;
             while (ancestor) {
@@ -891,14 +844,11 @@ export function initExplorer(): ExplorerController {
     }
 
     function updateCurrentBlock(): void {
-        const archSection = document.getElementById('sec-architecture');
-        const dataflowPanel = document.getElementById('arch-panel-dataflow');
+        const dataflowSection = document.getElementById('sec-dataflow');
         if (
             !subnavBlocks.length ||
-            !archSection ||
-            archSection.classList.contains('hidden-section') ||
-            !dataflowPanel ||
-            dataflowPanel.hidden
+            !dataflowSection ||
+            dataflowSection.classList.contains('hidden-section')
         ) {
             return;
         }

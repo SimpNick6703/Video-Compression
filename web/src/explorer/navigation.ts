@@ -1,27 +1,37 @@
-export type TopTabId = 'sec-compress' | 'sec-architecture' | 'sec-tools';
-
-export type ArchSubTabId = 'pipeline-engine' | 'dataflow' | 'color';
+export type TopTabId =
+  | 'sec-architecture'
+  | 'sec-pipeline'
+  | 'sec-dataflow'
+  | 'sec-color'
+  | 'sec-compress'
+  | 'sec-calc'
+  | 'sec-hw';
 
 export interface ResolvedRouteTarget {
   topTab: TopTabId;
-  archSubTab?: ArchSubTabId;
   scrollTargetId?: string;
 }
 
+const TOP_TAB_IDS = new Set<TopTabId>([
+  'sec-architecture',
+  'sec-pipeline',
+  'sec-dataflow',
+  'sec-color',
+  'sec-compress',
+  'sec-calc',
+  'sec-hw',
+]);
+
 const DIRECT_SECTION_ROUTES: Record<string, ResolvedRouteTarget> = {
+  'sec-architecture': { topTab: 'sec-architecture' },
+  'sec-pipeline': { topTab: 'sec-pipeline' },
+  'sec-dataflow': { topTab: 'sec-dataflow' },
+  'sec-color': { topTab: 'sec-color' },
   'sec-compress': { topTab: 'sec-compress' },
-  'sec-architecture': { topTab: 'sec-architecture', archSubTab: 'pipeline-engine' },
-  'sec-tools': { topTab: 'sec-tools' },
-  'sec-pipeline': { topTab: 'sec-architecture', archSubTab: 'pipeline-engine' },
-  'sec-engine': {
-    topTab: 'sec-architecture',
-    archSubTab: 'pipeline-engine',
-    scrollTargetId: 'sec-engine',
-  },
-  'sec-dataflow': { topTab: 'sec-architecture', archSubTab: 'dataflow' },
-  'sec-color': { topTab: 'sec-architecture', archSubTab: 'color' },
-  'sec-calc': { topTab: 'sec-tools', scrollTargetId: 'sec-calc' },
-  'sec-hw': { topTab: 'sec-tools', scrollTargetId: 'sec-hw' },
+  'sec-calc': { topTab: 'sec-calc' },
+  'sec-hw': { topTab: 'sec-hw' },
+  'sec-tools': { topTab: 'sec-calc' },
+  'sec-engine': { topTab: 'sec-pipeline', scrollTargetId: 'sec-engine' },
 };
 
 const DATAFLOW_ANCHORS = new Set<string>([
@@ -35,11 +45,11 @@ const DATAFLOW_ANCHORS = new Set<string>([
 
 /**
  * Resolve a top-level tab ID, legacy section ID, or nested anchor ID into the target
- * top tab, optional Architecture sub-tab, and optional scroll target element ID.
+ * top tab and optional scroll target element ID.
  *
  * @example
  * resolveSectionTarget('sec-comparison-matrix');
- * // { topTab: 'sec-architecture', archSubTab: 'dataflow', scrollTargetId: 'sec-comparison-matrix' }
+ * // { topTab: 'sec-dataflow', scrollTargetId: 'sec-comparison-matrix' }
  */
 export function resolveSectionTarget(rawId: string): ResolvedRouteTarget {
   const id = rawId.trim();
@@ -48,44 +58,34 @@ export function resolveSectionTarget(rawId: string): ResolvedRouteTarget {
 
   if (id.startsWith('sec-engine-')) {
     return {
-      topTab: 'sec-architecture',
-      archSubTab: 'pipeline-engine',
+      topTab: 'sec-pipeline',
       scrollTargetId: id,
     };
   }
 
   if (DATAFLOW_ANCHORS.has(id) || id.startsWith('sec-df-')) {
     return {
-      topTab: 'sec-architecture',
-      archSubTab: 'dataflow',
+      topTab: 'sec-dataflow',
       scrollTargetId: id,
     };
   }
 
   if (id.startsWith('sec-color-')) {
     return {
-      topTab: 'sec-architecture',
-      archSubTab: 'color',
+      topTab: 'sec-color',
       scrollTargetId: id,
     };
   }
 
-  return {
-    topTab: 'sec-architecture',
-    archSubTab: 'pipeline-engine',
-  };
+  return { topTab: 'sec-architecture' };
 }
 
 function isTopTabId(id: string | undefined): id is TopTabId {
-  return id === 'sec-compress' || id === 'sec-architecture' || id === 'sec-tools';
-}
-
-function isArchSubTabId(id: string | undefined): id is ArchSubTabId {
-  return id === 'pipeline-engine' || id === 'dataflow' || id === 'color';
+  return id !== undefined && TOP_TAB_IDS.has(id as TopTabId);
 }
 
 /**
- * Resolve a URL hash target using its enclosing section/sub-panel when present, avoiding
+ * Resolve a URL hash target using its enclosing section when present, avoiding
  * hijacking non-route targets such as skip links (`#main-content`) or nonexistent IDs.
  *
  * @example
@@ -94,22 +94,14 @@ function isArchSubTabId(id: string | undefined): id is ArchSubTabId {
 export function resolveHashRoute(
   rawHashId: string,
   enclosingSectionId?: string,
-  enclosingArchPanel?: string,
 ): ResolvedRouteTarget | null {
   const id = rawHashId.trim();
   if (!id || id === 'main-content') return null;
 
   if (isTopTabId(enclosingSectionId)) {
-    const resolved: ResolvedRouteTarget = { topTab: enclosingSectionId };
-    if (enclosingSectionId === 'sec-architecture') {
-      resolved.archSubTab = isArchSubTabId(enclosingArchPanel)
-        ? enclosingArchPanel
-        : 'pipeline-engine';
-    }
-    if (id !== enclosingSectionId) {
-      resolved.scrollTargetId = id;
-    }
-    return resolved;
+    return id === enclosingSectionId
+      ? { topTab: enclosingSectionId }
+      : { topTab: enclosingSectionId, scrollTargetId: id };
   }
 
   const isKnownVirtual =
