@@ -295,16 +295,16 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
 
         const styles = getComputedStyle(canvas);
         const series = [
-            { label: 'Chunk 1', color: readCssToken(styles, '--vc-chart-1', '#9481d4'), values: [240, 60] },
-            { label: 'Chunk 2', color: readCssToken(styles, '--vc-chart-2', '#00b96b'), values: [0, 60] },
+            { label: 'Chunk 1', color: readCssToken(styles, '--vc-chart-1', '#50c9ee'), values: [240, 60] },
+            { label: 'Chunk 2', color: readCssToken(styles, '--vc-chart-2', '#34d399'), values: [0, 60] },
             { label: 'Stitch Overhead', color: readCssToken(styles, '--vc-chart-3', '#f59e0b'), values: [0, 5] },
         ];
-        const gridColor = readCssToken(styles, '--vc-chart-grid', 'rgba(244, 241, 234, 0.08)');
-        const inkColor = readCssToken(styles, '--vc-chart-ink', '#9a9389');
-        const tooltipBg = readCssToken(styles, '--vc-chart-tooltip-bg', '#2a2927');
-        const tooltipBorder = readCssToken(styles, '--vc-chart-tooltip-border', '#6c51c9');
-        const tooltipInk = readCssToken(styles, '--vc-chart-tooltip-ink', '#f4f1ea');
-        const monoFont = readCssToken(styles, '--font-mono', "'Roboto Mono', ui-monospace, monospace");
+        const gridColor = readCssToken(styles, '--vc-chart-grid', 'rgba(236, 238, 245, 0.08)');
+        const inkColor = readCssToken(styles, '--vc-chart-ink', '#aab0bd');
+        const tooltipBg = readCssToken(styles, '--vc-chart-tooltip-bg', '#14161d');
+        const tooltipBorder = readCssToken(styles, '--vc-chart-tooltip-border', '#50c9ee');
+        const tooltipInk = readCssToken(styles, '--vc-chart-tooltip-ink', '#eceef5');
+        const monoFont = readCssToken(styles, '--font-mono', "'JetBrains Mono', ui-monospace, monospace");
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
@@ -449,6 +449,28 @@ export function initExplorer(): ExplorerController {
     const chartCanvas = document.getElementById('encodeChart');
     const redrawChart =
         chartCanvas instanceof HTMLCanvasElement ? setupEncodeChart(chartCanvas) : null;
+    if (redrawChart) {
+        requestAnimationFrame(redrawChart);
+    }
+
+    const heroBars = document.getElementById('heroBars');
+    if (heroBars && heroBars.childElementCount === 0) {
+        const heights = [18, 28, 42, 64, 52, 80, 96, 72, 108, 92, 68, 86, 56, 44, 62, 36, 26, 20];
+        for (let c = 0; c < 6; c++) {
+            const col = document.createElement('div');
+            col.className = 'hero-bar-col';
+            const distFromCenter = Math.abs(c - 2.5);
+            for (let b = 0; b < 18; b++) {
+                const bar = document.createElement('span');
+                bar.className = 'hero-bar';
+                bar.style.height = `${heights[(b + c * 3) % heights.length]}px`;
+                bar.style.transitionDelay = `${Math.round(distFromCenter * 24 + b * 6)}ms`;
+                col.appendChild(bar);
+            }
+            heroBars.appendChild(col);
+        }
+        requestAnimationFrame(() => heroBars.classList.add('is-loaded'));
+    }
 
     let activeArchSubTab: ArchSubTabId = 'pipeline-engine';
 
@@ -551,8 +573,15 @@ export function initExplorer(): ExplorerController {
         }
         if (!id) return;
         const target = document.getElementById(id);
-        const resolved = resolveSectionTarget(id);
-        if (!target && resolved.topTab === 'sec-compress' && id !== 'sec-compress') return;
+        const virtualIds = new Set([
+            'sec-compress',
+            'sec-architecture',
+            'sec-tools',
+            'sec-pipeline',
+            'sec-dataflow',
+            'sec-color',
+        ]);
+        if (!target && !virtualIds.has(id)) return;
 
         showSection(id);
         if (target) {

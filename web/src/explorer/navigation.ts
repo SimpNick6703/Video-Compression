@@ -70,7 +70,10 @@ export function resolveSectionTarget(rawId: string): ResolvedRouteTarget {
     };
   }
 
-  return { topTab: 'sec-compress' };
+  return {
+    topTab: 'sec-architecture',
+    archSubTab: 'pipeline-engine',
+  };
 }
 
 /**

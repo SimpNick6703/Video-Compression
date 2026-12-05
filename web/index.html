@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="color-scheme" content="dark">
     <title>Video-Compression — In-Browser Compressor &amp; Architecture Explorer</title>
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%231b1a19'/%3E%3Cpolygon points='8,6 19,12 8,18' fill='%239481d4'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%230d0e12'/%3E%3Cpolygon points='8,6 19,12 8,18' fill='%2350c9ee'/%3E%3C/svg%3E">
 
     <!-- Social Metadata -->
     <meta name="title" content="Video-Compression — In-Browser Compressor & Architecture Explorer">
     <meta name="description" content="Compress videos to exact target sizes locally in your browser using WebCodecs, WebGPU, and FFmpeg WASM, or inspect the zero-copy native architecture.">
-    <meta name="theme-color" content="#1b1a19">
+    <meta name="theme-color" content="#0d0e12">
 
     <!-- Open Graph / Discord / Slack -->
     <meta property="og:type" content="website">
@@ -49,19 +49,19 @@
     }
     </script>
 
-    <!-- Juice Design Typography -->
+    <!-- Juice v2 Design Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./src/styles/main.css">
 </head>
 <body>
     <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
     <div class="ambient-glow" aria-hidden="true"></div>
 
-    <div class="app-shell">
-        <header class="topbar">
-            <button type="button" data-nav-target="sec-compress" class="brand">
+    <header class="site-header">
+        <div class="header-inner">
+            <button type="button" data-nav-target="sec-architecture" class="brand">
                 <span class="brand-mark" aria-hidden="true">
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <polyline points="17 2 21 6 17 10"></polyline>
@@ -74,8 +74,8 @@
             </button>
 
             <nav class="nav-tabs" aria-label="Primary">
-                <button type="button" data-target="sec-compress" class="nav-btn nav-tab tab-active" aria-selected="true">Compress</button>
-                <button type="button" data-target="sec-architecture" class="nav-btn nav-tab" aria-selected="false">Architecture</button>
+                <button type="button" data-target="sec-architecture" class="nav-btn nav-tab tab-active" aria-selected="true" focusgroupstart>Architecture</button>
+                <button type="button" data-target="sec-compress" class="nav-btn nav-tab" aria-selected="false">Compress</button>
                 <button type="button" data-target="sec-tools" class="nav-btn nav-tab" aria-selected="false">BPP &amp; Hardware</button>
             </nav>
 
@@ -86,29 +86,30 @@
                 </svg>
                 GitHub
             </a>
-        </header>
+        </div>
+    </header>
 
-        <main id="main-content" tabindex="-1">
-            <!-- SECTION 1: IN-BROWSER COMPRESSOR (DEFAULT ACTIVE) -->
-            <section id="sec-compress" class="content-section animate-fade-in" aria-labelledby="vc-workspace-title">
-                <div class="workspace-header">
-                    <div>
-                        <div class="eyebrow">
-                            <span class="eyebrow-dot" aria-hidden="true"></span>
-                            100% Local &middot; Zero Uploads &middot; WebCodecs + WebGPU + FFmpeg WASM
-                        </div>
-                        <h1 id="vc-workspace-title" class="workspace-title"><span>Compress</span> in Browser</h1>
-                        <p class="workspace-sub">Target exact upload limits locally on your device. Hardware acceleration runs via WebCodecs and WebGPU when available, falling back cleanly to FFmpeg WASM.</p>
+    <main id="main-content" class="app-shell" tabindex="-1">
+        <!-- SECTION 1: IN-BROWSER COMPRESSOR (SECONDARY TAB) -->
+        <section id="sec-compress" class="content-section hidden-section animate-fade-in" aria-labelledby="vc-workspace-title">
+            <div class="workspace-header">
+                <div>
+                    <div class="eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        100% Local &middot; Zero Uploads &middot; WebCodecs + WebGPU + FFmpeg WASM
                     </div>
-
-                    <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
-                        Download Native CLI
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                            <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>
-                    </a>
+                    <h2 id="vc-workspace-title" class="workspace-title"><span>Compress</span> in Browser</h2>
+                    <p class="workspace-sub">Target exact upload limits locally on your device. Hardware acceleration runs via WebCodecs and WebGPU when available, falling back cleanly to FFmpeg WASM.</p>
                 </div>
+
+                <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
+                    Download Native CLI
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </a>
+            </div>
 
                 <!-- Browser Cache Status Bar -->
                 <div id="vc-cache-bar" class="cache-bar" aria-live="polite">
@@ -486,9 +487,9 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <span class="control-label block mb-2">Real-Time Split Fidelity</span>
-                            <h1 id="vc-compare-title" class="text-base font-bold vc-tone-paper">
+                            <h2 id="vc-compare-title" class="text-base font-bold vc-tone-paper">
                                 Original vs Compressed
-                            </h1>
+                            </h2>
                         </div>
                         <button type="button" id="vc-compare-close" class="vc-btn vc-btn-sm" autofocus>
                             Close
@@ -570,89 +571,151 @@
                 </dialog>
             </section>
 
-            <!-- SECTION 2: ARCHITECTURE (CONDENSED SUB-TABS) -->
-            <section id="sec-architecture" class="content-section hidden-section animate-fade-in" aria-labelledby="arch-title">
-                <div class="workspace-header">
-                    <div>
-                        <div class="eyebrow">
-                            <span class="eyebrow-dot" aria-hidden="true"></span>
-                            Native CLI &amp; Hardware Architecture
+            <!-- SECTION 2: ARCHITECTURE HERO + TIER CARDS + DEEP DIVE (DEFAULT LANDING) -->
+            <section id="sec-architecture" class="content-section animate-fade-in" aria-labelledby="arch-title">
+                <!-- Vibrant Dark Hero + Immediate Compact Demo Video -->
+                <div class="hero">
+                    <div class="hero-bars-band" id="heroBars" aria-hidden="true"></div>
+                    <div class="hero-glow hero-glow-left" aria-hidden="true"></div>
+                    <div class="hero-glow hero-glow-right" aria-hidden="true"></div>
+
+                    <div class="hero-inner">
+                        <p class="hero-eyebrow">Zero-Config Architecture &middot; Local Browser &amp; Native CLI</p>
+                        <h1 id="arch-title" class="hero-title">Targeted Compression</h1>
+                        <p class="hero-subtitle">A standalone pipeline targeting strict Discord upload limits. It intelligently probes streams, calculates optimal Bits-Per-Pixel, splits native GPU jobs across workers, and keeps all processing local.</p>
+
+                        <div class="hero-actions">
+                            <button type="button" data-nav-target="sec-compress" class="btn-primary">
+                                Compress in Browser
+                                <svg width="14" height="14" class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                                    <polyline points="7 7 17 7 17 17"></polyline>
+                                </svg>
+                            </button>
+                            <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="btn-cli-link" target="_blank" rel="noopener noreferrer">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Download Native CLI
+                            </a>
                         </div>
-                        <h2 id="arch-title" class="workspace-title"><span>Targeted</span> Compression Architecture</h2>
-                        <p class="workspace-sub">How the standalone Python + FFmpeg CLI probes bitstreams, splits at byte midpoints across dual GPU workers, keeps surfaces in VRAM, and handles HDR color.</p>
+
+                        <div class="cli-usage" aria-label="Native CLI quick usage">
+                            <span class="prompt">$</span>
+                            <code>./20mb-hevc-win64-v1.3.0.exe input.mp4</code>
+                        </div>
+
+                        <div class="demo-wrap">
+                            <div class="demo-frame">
+                                <video width="680" height="383" controls loop muted playsinline preload="metadata">
+                                    <source src="https://github.com/user-attachments/assets/a13a3912-dce2-41c3-8945-a1f4f946e578" type="video/mp4">
+                                    <track kind="captions" srclang="en" label="English" src="assets/captions.vtt" default>
+                                    Your browser does not support the video tag.
+                                </video>
+                            </div>
+                            <p class="demo-caption">Drag &amp; Drop Native CLI Demonstration</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Discord Upload Limit Tier Cards -->
+                <div class="upload-section" id="upload-limits">
+                    <div class="upload-glow" aria-hidden="true"></div>
+                    <div class="section-head">
+                        <p class="hero-eyebrow">Built for Discord&rsquo;s Upload Limits</p>
+                        <h2 class="section-title">Compression for Every Tier</h2>
+                        <p class="section-lead">Preset targets calibrated to Discord&rsquo;s 20 MB, 50 MB, 100 MB, and 1 GB (1024 MB) upload caps across free and Nitro tiers.</p>
                     </div>
 
-                    <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
-                        Download Native CLI
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <line x1="5" y1="12" x2="19" y2="12"></line>
-                            <polyline points="12 5 19 12 12 19"></polyline>
-                        </svg>
-                    </a>
+                    <div class="tier-grid">
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--cyan">20 MB</div>
+                            <div class="tier-label">Free Tier &amp; Server Lvl 1</div>
+                            <p class="tier-note">Discord Free-Tier users, DMs, Group DMs, and Server Level 1 Boosts.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--emerald">50 MB</div>
+                            <div class="tier-label">Server Lvl 2 &amp; Basic Nitro</div>
+                            <p class="tier-note">Optimized for Discord Server Level 2 Boosts and Basic Nitro users.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--amber">100 MB</div>
+                            <div class="tier-label">Server Lvl 3 Boosts</div>
+                            <p class="tier-note">Maximized for Discord Server Level 3 Boost upload limits.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--teal">1024 MB</div>
+                            <div class="tier-label">$10 Nitro Users</div>
+                            <p class="tier-note">Designed for the 1 GB (1024 MB) upload cap on full Nitro accounts.</p>
+                        </article>
+                    </div>
                 </div>
 
-                <!-- Sub-navigation Tabs -->
-                <div class="arch-subnav" role="tablist" aria-label="Architecture sections">
-                    <button type="button" id="arch-tab-pipeline" class="arch-subtab is-active" data-arch-tab="pipeline-engine" role="tab" aria-selected="true">Pipeline &amp; Engine</button>
-                    <button type="button" id="arch-tab-dataflow" class="arch-subtab" data-arch-tab="dataflow" role="tab" aria-selected="false">Dataflow &amp; Schematics</button>
-                    <button type="button" id="arch-tab-color" class="arch-subtab" data-arch-tab="color" role="tab" aria-selected="false">HDR &amp; Color</button>
-                </div>
+                <!-- Technical Architecture Deep Dive & Sub-Tabs -->
+                <div class="arch-deep-section">
+                    <div class="section-head">
+                        <p class="hero-eyebrow">Technical Architecture</p>
+                        <h2 class="section-title">Pipeline, Dataflow &amp; Color</h2>
+                        <p class="section-lead">Inspect how the native Python + FFmpeg CLI partitions GPU encode jobs, routes frames in VRAM, and preserves or tone-maps HDR streams.</p>
+                    </div>
+
+                    <div class="arch-subnav" role="tablist" aria-label="Architecture sections">
+                        <button type="button" id="arch-tab-pipeline" class="arch-subtab is-active" data-arch-tab="pipeline-engine" role="tab" aria-selected="true" focusgroupstart>Pipeline &amp; Engine</button>
+                        <button type="button" id="arch-tab-dataflow" class="arch-subtab" data-arch-tab="dataflow" role="tab" aria-selected="false">Dataflow &amp; Schematics</button>
+                        <button type="button" id="arch-tab-color" class="arch-subtab" data-arch-tab="color" role="tab" aria-selected="false">HDR &amp; Color</button>
+                    </div>
 
                 <!-- SUB-TAB 1: PIPELINE & ENGINE -->
                 <div id="arch-panel-pipeline-engine" data-arch-panel="pipeline-engine" role="tabpanel" aria-labelledby="arch-tab-pipeline" tabindex="0">
-                    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-                        <div class="cli-snippet-box">
-                            <span class="vc-tone-ok">$</span>
-                            <span>./20mb-hevc-win64-v1.3.0.exe</span>
-                            <span class="vc-tone-accent">input.mp4</span>
-                            <span class="vc-tone-muted"># Fast Native CLI Usage</span>
+                    <!-- 5-Step Native CLI Execution Pipeline (Juice v2 Dotted Schematic Panel) -->
+                    <div class="pipeline-panel">
+                        <div class="console-bracket">
+                            <div class="console-box">
+                                <div class="console-header">
+                                    <span class="console-title">Native CLI Pipeline</span>
+                                    <span class="console-status"><span class="console-count">5 Stages</span> &middot; Dual GPU Split</span>
+                                </div>
+                                <div class="pipeline-progress-track" aria-hidden="true">
+                                    <div class="pipeline-progress-fill"></div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
 
-                    <!-- Demo Video -->
-                    <div class="mb-6">
-                        <div class="demo-video-frame">
-                            <video width="896" height="504" controls loop muted playsinline preload="metadata">
-                                <source src="https://github.com/user-attachments/assets/a13a3912-dce2-41c3-8945-a1f4f946e578" type="video/mp4">
-                                <track kind="captions" srclang="en" label="English" src="assets/captions.vtt" default>
-                                Your browser does not support the video tag.
-                            </video>
-                        </div>
-                        <p class="df-sub mt-2">Drag &amp; Drop Native CLI Demonstration</p>
-                    </div>
+                        <ol class="stage-row">
+                            <li class="stage-card is-complete">
+                                <div class="stage-title">
+                                    <span>1. Input</span>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                    </svg>
+                                </div>
+                                <p class="stage-desc">Drag &amp; drop a video onto a preset executable, or right-click on Windows with the installer.</p>
+                            </li>
 
-                    <!-- 5-Step Native CLI Execution Pipeline -->
-                    <div class="df-block">
-                        <div class="df-block-head">
-                            <p class="df-eyebrow">Native CLI Pipeline</p>
-                            <h3 class="df-title">The 5-Stage Native Execution Pipeline</h3>
-                            <p class="df-lead">Unlike single-worker browser encoding, the standalone native CLI partitions hardware jobs across two concurrent FFmpeg workers.</p>
-                        </div>
-                        <ol class="flow-strip">
-                            <li class="flow-node">
-                                <span class="flow-step">01</span>
-                                <span class="flow-step-name">1. Input</span>
-                                <span class="flow-step-sub">Drag &amp; drop a video onto a preset executable, or right-click on Windows with the installer.</span>
+                            <li class="stage-card">
+                                <div class="stage-title"><span>2. Probe</span></div>
+                                <p class="stage-desc"><span class="df-code">ffprobe</span> extracts duration, resolution, fps, audio, and HDR tags. Stops early if under target.</p>
                             </li>
-                            <li class="flow-node">
-                                <span class="flow-step">02</span>
-                                <span class="flow-step-name">2. Probe</span>
-                                <span class="flow-step-sub"><span class="df-code">ffprobe</span> extracts duration, resolution, fps, audio, and HDR tags. Stops early if under target.</span>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>3. Smart Split</span></div>
+                                <p class="stage-desc">With a GPU encoder, splits at the keyframe nearest half of its bytes. CPU encodes stay unsplit.</p>
                             </li>
-                            <li class="flow-node">
-                                <span class="flow-step">03</span>
-                                <span class="flow-step-name">3. Smart Split</span>
-                                <span class="flow-step-sub">With a GPU encoder, splits at the keyframe nearest half of its bytes. CPU encodes stay unsplit.</span>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>4. Dual Encode</span></div>
+                                <p class="stage-desc">Two concurrent FFmpeg instances process chunks in parallel.</p>
                             </li>
-                            <li class="flow-node">
-                                <span class="flow-step">04</span>
-                                <span class="flow-step-name">4. Dual Encode</span>
-                                <span class="flow-step-sub">Two concurrent FFmpeg instances process chunks in parallel.</span>
-                            </li>
-                            <li class="flow-node">
-                                <span class="flow-step">05</span>
-                                <span class="flow-step-name">5. Stitch</span>
-                                <span class="flow-step-sub">Joins halves and adds audio with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline">+faststart</a>.</span>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>5. Stitch</span></div>
+                                <p class="stage-desc">Joins halves and adds audio with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline">+faststart</a>.</p>
                             </li>
                         </ol>
                     </div>
@@ -665,23 +728,26 @@
                             <p class="df-lead">By dividing the video at a calculated keyframe and utilizing Python threading to run multiple FFmpeg subprocesses simultaneously, the native tool significantly reduces encoding times on hardware encoders. CPU encoders run as one process.</p>
                         </div>
 
-                        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                            <div class="lg:col-span-1 space-y-3">
-                                <div class="df-stat">
-                                    <h4 class="df-card-title mb-2">Progress Aggregation</h4>
-                                    <p class="df-sub">A thread-safe <span class="df-code">ProgressTracker</span> class parses stderr from both FFmpeg instances, merging ETA and speed metrics into a unified console output.</p>
-                                </div>
-                                <div class="df-stat tone-ok">
-                                    <h4 class="df-card-title mb-2">Parallel Split Encoding</h4>
-                                    <p class="df-sub">Hardware encoders execute a dual-worker parallel split pipeline with on-chip rate control, plus lookahead or pre-analysis on NVENC, AMF, and QSV.</p>
-                                </div>
-                                <div class="df-stat tone-warn">
-                                    <h4 class="df-card-title mb-2">Safe Concatenation</h4>
-                                    <p class="df-sub">Chunks are stitched using FFmpeg's <span class="df-code">concat</span> demuxer with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline font-mono">+faststart</a>, relocating the moov atom to the front for progressive streaming without re-encoding.</p>
-                                </div>
+                        <div class="arch-engine-grid">
+                            <div class="arch-engine-cards">
+                                <article class="engine-card">
+                                    <div class="mono-tag">01 AGGREGATION</div>
+                                    <h4 class="card-title">Progress Aggregation</h4>
+                                    <p class="card-copy">A thread-safe <span class="df-code">ProgressTracker</span> class parses stderr from both FFmpeg instances, merging ETA and speed metrics into a unified console output.</p>
+                                </article>
+                                <article class="engine-card">
+                                    <div class="mono-tag">02 CONCURRENT</div>
+                                    <h4 class="card-title">Parallel Split Encoding</h4>
+                                    <p class="card-copy">Hardware encoders execute a dual-worker parallel split pipeline with on-chip rate control, plus lookahead or pre-analysis on NVENC, AMF, and QSV.</p>
+                                </article>
+                                <article class="engine-card">
+                                    <div class="mono-tag">03 CONCATENATION</div>
+                                    <h4 class="card-title">Safe Concatenation</h4>
+                                    <p class="card-copy">Chunks are stitched using FFmpeg&rsquo;s <span class="df-code">concat</span> demuxer with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline font-mono">+faststart</a>, relocating the moov atom to the front for progressive streaming without re-encoding.</p>
+                                </article>
                             </div>
 
-                            <div class="lg:col-span-2 df-card p-5">
+                            <div class="chart-card">
                                 <h4 class="df-card-title mb-3">Parallel vs Serial Efficiency</h4>
                                 <div class="chart-container">
                                     <canvas id="encodeChart" aria-label="Horizontal stacked bar chart comparing Serial and Parallel encoding time"></canvas>
@@ -1895,6 +1961,7 @@ format=gbrpf32le</pre>
                         </div>
                     </div>
                 </div>
+                </div>
             </section>
 
             <!-- SECTION 3: BPP & HARDWARE TOOLS -->
@@ -2006,7 +2073,6 @@ format=gbrpf32le</pre>
                 </div>
             </section>
         </main>
-    </div>
 
     <footer class="site-footer">
         Video-Compression &middot; Local Browser Compressor &amp; Architecture Explorer &middot;

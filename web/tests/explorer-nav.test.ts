@@ -6,14 +6,17 @@ import {
 } from '../src/explorer/navigation.ts';
 
 describe('explorer navigation routing', () => {
-  it('routes top-level tabs and defaults unknown targets to sec-compress', () => {
+  it('routes top-level tabs and defaults unknown targets to sec-architecture', () => {
     assert.deepEqual(resolveSectionTarget('sec-compress'), { topTab: 'sec-compress' });
     assert.deepEqual(resolveSectionTarget('sec-architecture'), {
       topTab: 'sec-architecture',
       archSubTab: 'pipeline-engine',
     });
     assert.deepEqual(resolveSectionTarget('sec-tools'), { topTab: 'sec-tools' });
-    assert.deepEqual(resolveSectionTarget('unknown-id'), { topTab: 'sec-compress' });
+    assert.deepEqual(resolveSectionTarget('unknown-id'), {
+      topTab: 'sec-architecture',
+      archSubTab: 'pipeline-engine',
+    });
   });
 
   it('maps legacy section IDs and nested anchors to Architecture sub-tabs or BPP & Hardware', () => {
