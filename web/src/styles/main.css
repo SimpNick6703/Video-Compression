@@ -194,8 +194,8 @@ img, svg, video, canvas {
 
 .skip-link {
     position: fixed;
-    top: 8px;
-    left: 8px;
+    top: 10px;
+    left: 10px;
     z-index: 100;
     padding: 8px 14px;
     border-radius: var(--r-btn);
@@ -203,6 +203,13 @@ img, svg, video, canvas {
     color: var(--ink-on-accent);
     font-weight: 600;
     font-size: 12px;
+    transform: translateY(-200%);
+    transition: transform 150ms ease;
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+    transform: translateY(0);
 }
 
 /* Inline SVG Icon Sizing */
@@ -944,49 +951,6 @@ img, svg, video, canvas {
     border-top: 1px solid var(--border-subtle);
 }
 
-.btn-primary,
-.vc-btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    min-height: 42px;
-    padding: 0 20px;
-    border-radius: var(--r-btn);
-    background: var(--cyan);
-    border: 1px solid rgba(140, 220, 245, 0.35);
-    color: var(--ink-on-accent);
-    font-size: 13.5px;
-    font-weight: 600;
-    box-shadow: 0 6px 24px rgba(80, 201, 238, 0.22);
-    transition: background-color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
-}
-
-.btn-primary:hover:not(:disabled),
-.vc-btn-primary:hover:not(:disabled) {
-    background: var(--cyan-bright);
-    box-shadow: 0 8px 28px rgba(80, 201, 238, 0.32);
-}
-
-.btn-primary:active:not(:disabled),
-.vc-btn-primary:active:not(:disabled) {
-    transform: scale(0.98);
-}
-
-.btn-primary:disabled,
-.vc-btn-primary:disabled {
-    opacity: 0.45;
-    box-shadow: none;
-}
-
-.btn-primary .arrow-icon {
-    transition: transform 160ms ease;
-}
-
-.btn-primary:hover:not(:disabled) .arrow-icon {
-    transform: translate(2px, -2px);
-}
-
 .vc-btn {
     display: inline-flex;
     align-items: center;
@@ -1039,6 +1003,57 @@ img, svg, video, canvas {
     min-height: 28px;
     padding: 4px 10px;
     font-size: 11px;
+}
+
+.btn-primary,
+.vc-btn-primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 20px;
+    border-radius: var(--r-btn);
+    background: var(--cyan);
+    border: 1px solid rgba(140, 220, 245, 0.35);
+    color: var(--ink-on-accent);
+    font-size: 13.5px;
+    font-weight: 600;
+    box-shadow: 0 6px 24px rgba(80, 201, 238, 0.22);
+    transition: background-color 150ms ease, transform 100ms ease, box-shadow 150ms ease;
+}
+
+.btn-primary.vc-btn-sm,
+.vc-btn-primary.vc-btn-sm {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 11px;
+}
+
+.btn-primary:hover:not(:disabled),
+.vc-btn-primary:hover:not(:disabled) {
+    background: var(--cyan-bright);
+    color: var(--ink-on-accent);
+    box-shadow: 0 8px 28px rgba(80, 201, 238, 0.32);
+}
+
+.btn-primary:active:not(:disabled),
+.vc-btn-primary:active:not(:disabled) {
+    transform: scale(0.98);
+}
+
+.btn-primary:disabled,
+.vc-btn-primary:disabled {
+    opacity: 0.45;
+    box-shadow: none;
+}
+
+.btn-primary .arrow-icon {
+    transition: transform 160ms ease;
+}
+
+.btn-primary:hover:not(:disabled) .arrow-icon {
+    transform: translate(2px, -2px);
 }
 
 .action-hint {
@@ -2083,9 +2098,10 @@ dialog::backdrop {
 
 .console-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
+    gap: 8px 12px;
     font-family: var(--font-mono);
     font-size: 11.5px;
 }
@@ -2682,7 +2698,7 @@ dialog::backdrop {
     font-weight: 500;
     white-space: nowrap;
 }
-.df-table td {
+:where(.df-table) td {
     font-family: var(--font-mono);
     white-space: nowrap;
     color: var(--ink-secondary);

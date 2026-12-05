@@ -7,6 +7,7 @@
 import {
     type ArchSubTabId,
     computeNextTabIndex,
+    resolveHashRoute,
     resolveSectionTarget,
 } from './navigation.ts';
 
@@ -480,7 +481,7 @@ export function initExplorer(): ExplorerController {
             const isMatch = tab.dataset.archTab === subTab;
             tab.classList.toggle('is-active', isMatch);
             tab.setAttribute('aria-selected', String(isMatch));
-            tab.toggleAttribute('focusgroupstart', isMatch);
+            tab.tabIndex = isMatch ? 0 : -1;
         });
         archSubPanels.forEach((panel) => {
             const isMatch = panel.dataset.archPanel === subTab;
@@ -500,7 +501,7 @@ export function initExplorer(): ExplorerController {
             const isMatch = btn.dataset.target === resolved.topTab;
             btn.classList.toggle('tab-active', isMatch);
             btn.setAttribute('aria-selected', String(isMatch));
-            btn.toggleAttribute('focusgroupstart', isMatch);
+            btn.tabIndex = isMatch ? 0 : -1;
         });
         sections.forEach((sec) => {
             sec.classList.toggle('hidden-section', sec.id !== resolved.topTab);
@@ -573,21 +574,16 @@ export function initExplorer(): ExplorerController {
         }
         if (!id) return;
         const target = document.getElementById(id);
-        const virtualIds = new Set([
-            'sec-compress',
-            'sec-architecture',
-            'sec-tools',
-            'sec-pipeline',
-            'sec-dataflow',
-            'sec-color',
-        ]);
-        if (!target && !virtualIds.has(id)) return;
+        const enclosingSection = target?.closest<HTMLElement>('.content-section')?.id;
+        const enclosingPanel = target?.closest<HTMLElement>('[data-arch-panel]')?.dataset.archPanel;
+        const resolved = resolveHashRoute(id, enclosingSection, enclosingPanel);
+        if (!resolved) return;
 
-        showSection(id);
+        showSection(resolved.topTab);
+        if (resolved.topTab === 'sec-architecture' && resolved.archSubTab) {
+            setArchSubTab(resolved.archSubTab);
+        }
         if (target) {
-            const enclosingPanel = target.closest<HTMLElement>('[data-arch-panel]');
-            const panelKey = enclosingPanel?.dataset.archPanel as ArchSubTabId | undefined;
-            if (panelKey) setArchSubTab(panelKey);
             let ancestor: HTMLElement | null = target.parentElement;
             while (ancestor) {
                 if (ancestor instanceof HTMLDetailsElement) ancestor.open = true;

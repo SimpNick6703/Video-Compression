@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   computeNextTabIndex,
+  resolveHashRoute,
   resolveSectionTarget,
 } from '../src/explorer/navigation.ts';
 
@@ -70,5 +71,30 @@ describe('explorer navigation routing', () => {
     assert.equal(computeNextTabIndex(0, 'End', 3), 2);
     assert.equal(computeNextTabIndex(1, 'Enter', 3), 1);
     assert.equal(computeNextTabIndex(0, 'ArrowRight', 0), 0);
+  });
+
+  it('routes hash links inside enclosing sections without overriding non-route targets like main-content', () => {
+    assert.equal(resolveHashRoute('main-content'), null);
+    assert.equal(resolveHashRoute('nonexistent-id'), null);
+    assert.deepEqual(resolveHashRoute('sec-color'), {
+      topTab: 'sec-architecture',
+      archSubTab: 'color',
+    });
+    assert.deepEqual(resolveHashRoute('vc-dropzone', 'sec-compress'), {
+      topTab: 'sec-compress',
+      scrollTargetId: 'vc-dropzone',
+    });
+    assert.deepEqual(resolveHashRoute('calc-heading', 'sec-tools'), {
+      topTab: 'sec-tools',
+      scrollTargetId: 'calc-heading',
+    });
+    assert.deepEqual(
+      resolveHashRoute('sec-comparison-matrix', 'sec-architecture', 'dataflow'),
+      {
+        topTab: 'sec-architecture',
+        archSubTab: 'dataflow',
+        scrollTargetId: 'sec-comparison-matrix',
+      },
+    );
   });
 });

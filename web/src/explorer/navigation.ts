@@ -76,6 +76,51 @@ export function resolveSectionTarget(rawId: string): ResolvedRouteTarget {
   };
 }
 
+function isTopTabId(id: string | undefined): id is TopTabId {
+  return id === 'sec-compress' || id === 'sec-architecture' || id === 'sec-tools';
+}
+
+function isArchSubTabId(id: string | undefined): id is ArchSubTabId {
+  return id === 'pipeline-engine' || id === 'dataflow' || id === 'color';
+}
+
+/**
+ * Resolve a URL hash target using its enclosing section/sub-panel when present, avoiding
+ * hijacking non-route targets such as skip links (`#main-content`) or nonexistent IDs.
+ *
+ * @example
+ * resolveHashRoute('vc-dropzone', 'sec-compress'); // { topTab: 'sec-compress', scrollTargetId: 'vc-dropzone' }
+ */
+export function resolveHashRoute(
+  rawHashId: string,
+  enclosingSectionId?: string,
+  enclosingArchPanel?: string,
+): ResolvedRouteTarget | null {
+  const id = rawHashId.trim();
+  if (!id || id === 'main-content') return null;
+
+  if (isTopTabId(enclosingSectionId)) {
+    const resolved: ResolvedRouteTarget = { topTab: enclosingSectionId };
+    if (enclosingSectionId === 'sec-architecture') {
+      resolved.archSubTab = isArchSubTabId(enclosingArchPanel)
+        ? enclosingArchPanel
+        : 'pipeline-engine';
+    }
+    if (id !== enclosingSectionId) {
+      resolved.scrollTargetId = id;
+    }
+    return resolved;
+  }
+
+  const isKnownVirtual =
+    Boolean(DIRECT_SECTION_ROUTES[id]) ||
+    DATAFLOW_ANCHORS.has(id) ||
+    id.startsWith('sec-engine-') ||
+    id.startsWith('sec-df-') ||
+    id.startsWith('sec-color-');
+  return isKnownVirtual ? resolveSectionTarget(id) : null;
+}
+
 /**
  * Compute the next roving focus index within a horizontal tablist for arrow, Home, and End keys.
  *

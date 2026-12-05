@@ -52,11 +52,11 @@
     <!-- Juice v2 Design Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="./src/styles/main.css">
 </head>
 <body>
-    <a href="#main-content" class="skip-link visually-hidden">Skip to content</a>
+    <a href="#main-content" class="skip-link">Skip to content</a>
     <div class="ambient-glow" aria-hidden="true"></div>
 
     <header class="site-header">
@@ -73,10 +73,12 @@
                 Video-Compression
             </button>
 
-            <nav class="nav-tabs" aria-label="Primary">
-                <button type="button" data-target="sec-architecture" class="nav-btn nav-tab tab-active" aria-selected="true" focusgroupstart>Architecture</button>
-                <button type="button" data-target="sec-compress" class="nav-btn nav-tab" aria-selected="false">Compress</button>
-                <button type="button" data-target="sec-tools" class="nav-btn nav-tab" aria-selected="false">BPP &amp; Hardware</button>
+            <nav aria-label="Primary">
+                <div class="nav-tabs" role="tablist" aria-label="Primary">
+                    <button type="button" id="nav-tab-arch" data-target="sec-architecture" class="nav-btn nav-tab tab-active" role="tab" aria-controls="sec-architecture" aria-selected="true" tabindex="0">Architecture</button>
+                    <button type="button" id="nav-tab-compress" data-target="sec-compress" class="nav-btn nav-tab" role="tab" aria-controls="sec-compress" aria-selected="false" tabindex="-1">Compress</button>
+                    <button type="button" id="nav-tab-tools" data-target="sec-tools" class="nav-btn nav-tab" role="tab" aria-controls="sec-tools" aria-selected="false" tabindex="-1">BPP &amp; Hardware</button>
+                </div>
             </nav>
 
             <a href="https://github.com/SimpNick6703/Video-Compression" class="nav-repo" target="_blank" rel="noopener noreferrer">
@@ -91,7 +93,7 @@
 
     <main id="main-content" class="app-shell" tabindex="-1">
         <!-- SECTION 1: IN-BROWSER COMPRESSOR (SECONDARY TAB) -->
-        <section id="sec-compress" class="content-section hidden-section animate-fade-in" aria-labelledby="vc-workspace-title">
+        <section id="sec-compress" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-compress">
             <div class="workspace-header">
                 <div>
                     <div class="eyebrow">
@@ -572,7 +574,7 @@
             </section>
 
             <!-- SECTION 2: ARCHITECTURE HERO + TIER CARDS + DEEP DIVE (DEFAULT LANDING) -->
-            <section id="sec-architecture" class="content-section animate-fade-in" aria-labelledby="arch-title">
+            <section id="sec-architecture" class="content-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-arch">
                 <!-- Vibrant Dark Hero + Immediate Compact Demo Video -->
                 <div class="hero">
                     <div class="hero-bars-band" id="heroBars" aria-hidden="true"></div>
@@ -665,9 +667,9 @@
                     </div>
 
                     <div class="arch-subnav" role="tablist" aria-label="Architecture sections">
-                        <button type="button" id="arch-tab-pipeline" class="arch-subtab is-active" data-arch-tab="pipeline-engine" role="tab" aria-selected="true" focusgroupstart>Pipeline &amp; Engine</button>
-                        <button type="button" id="arch-tab-dataflow" class="arch-subtab" data-arch-tab="dataflow" role="tab" aria-selected="false">Dataflow &amp; Schematics</button>
-                        <button type="button" id="arch-tab-color" class="arch-subtab" data-arch-tab="color" role="tab" aria-selected="false">HDR &amp; Color</button>
+                        <button type="button" id="arch-tab-pipeline" class="arch-subtab is-active" data-arch-tab="pipeline-engine" role="tab" aria-controls="arch-panel-pipeline-engine" aria-selected="true" tabindex="0">Pipeline &amp; Engine</button>
+                        <button type="button" id="arch-tab-dataflow" class="arch-subtab" data-arch-tab="dataflow" role="tab" aria-controls="arch-panel-dataflow" aria-selected="false" tabindex="-1">Dataflow &amp; Schematics</button>
+                        <button type="button" id="arch-tab-color" class="arch-subtab" data-arch-tab="color" role="tab" aria-controls="arch-panel-color" aria-selected="false" tabindex="-1">HDR &amp; Color</button>
                     </div>
 
                 <!-- SUB-TAB 1: PIPELINE & ENGINE -->
@@ -1965,7 +1967,7 @@ format=gbrpf32le</pre>
             </section>
 
             <!-- SECTION 3: BPP & HARDWARE TOOLS -->
-            <section id="sec-tools" class="content-section hidden-section animate-fade-in" aria-labelledby="tools-title">
+            <section id="sec-tools" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-tools">
                 <div class="workspace-header">
                     <div>
                         <div class="eyebrow">
