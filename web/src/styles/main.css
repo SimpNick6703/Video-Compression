@@ -1893,7 +1893,7 @@ dialog::backdrop {
 .demo-caption {
     font-family: var(--font-mono);
     font-size: 11px;
-    color: var(--ink-quiet);
+    color: var(--ink-muted);
 }
 
 /* Upload Limits Tier Cards (Juice v2) */

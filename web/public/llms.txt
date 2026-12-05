@@ -1,0 +1,18 @@
+# Video-Compression
+
+> Deterministic, hardware-accelerated video compression CLI/GUI (NVENC, VA-API, libx265/libx264) with a zero-upload client-side browser compressor (WebCodecs & FFmpeg.wasm).
+
+## Web App Sections
+
+- **Architecture** (`#sec-architecture`): System overview, Discord upload limit presets (10 MB, 50 MB, 100 MB, 500 MB), and native CLI demo.
+- **Pipeline & Engine** (`#sec-pipeline`): Pass-budget math, zero-copy hardware scaling, and bitrate targeting.
+- **Dataflow & Schematics** (`#sec-dataflow`): Audio bitrate estimation, stream splitting, and container muxing schematics.
+- **HDR & Color** (`#sec-hdr`): 10-bit PQ/HLG preservation and tone-mapping pipeline.
+- **Compress** (`#sec-compress`): Client-side in-browser compression tool (WebCodecs & FFmpeg.wasm).
+- **BPP Calculator** (`#sec-bpp`): Interactive bits-per-pixel quality and resolution estimator.
+- **Hardware** (`#sec-hardware`): Supported NVIDIA NVENC, Intel VA-API, and CPU encoder paths.
+
+## Links
+
+- Repository: https://github.com/SimpNick6703/Video-Compression
+- Releases: https://github.com/SimpNick6703/Video-Compression/releases
