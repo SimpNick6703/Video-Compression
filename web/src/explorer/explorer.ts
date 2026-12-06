@@ -464,6 +464,7 @@ export function initExplorer(): ExplorerController {
     }
 
     function setActiveTocId(sectionEl: HTMLElement, activeId: string): void {
+        const railList = sectionEl.querySelector<HTMLElement>('.toc-rail .toc-list');
         const railLinks = Array.from(sectionEl.querySelectorAll<HTMLAnchorElement>('.toc-rail .toc-link'));
         const mobileList = mobileTocBar?.querySelector<HTMLElement>('.toc-list') ?? null;
         const mobileLinks = mobileTocBar
@@ -477,6 +478,15 @@ export function initExplorer(): ExplorerController {
             } else {
                 link.removeAttribute('aria-current');
             }
+        }
+
+        const activeRailLink = railLinks.find((link) => link.hash === `#${activeId}`);
+        if (railList && activeRailLink && activeRailLink.offsetHeight > 0) {
+            railList.style.setProperty('--toc-y', `${activeRailLink.offsetTop}px`);
+            railList.style.setProperty('--toc-h', `${activeRailLink.offsetHeight}px`);
+            railList.dataset.indicatorReady = 'true';
+        } else if (railList) {
+            delete railList.dataset.indicatorReady;
         }
 
         if (mobileList && mobileList.scrollWidth > mobileList.clientWidth) {
@@ -1405,14 +1415,12 @@ export function initExplorer(): ExplorerController {
     });
 
     let tocFrame = 0;
-    window.addEventListener(
-        'scroll',
-        () => {
-            cancelAnimationFrame(tocFrame);
-            tocFrame = requestAnimationFrame(updateActiveToc);
-        },
-        { passive: true },
-    );
+    const scheduleTocUpdate = (): void => {
+        cancelAnimationFrame(tocFrame);
+        tocFrame = requestAnimationFrame(updateActiveToc);
+    };
+    window.addEventListener('scroll', scheduleTocUpdate, { passive: true });
+    window.addEventListener('resize', scheduleTocUpdate, { passive: true });
     syncMobileTocBar(activeTab);
     updateActiveToc();
 
