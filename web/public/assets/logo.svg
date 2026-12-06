@@ -1,0 +1,9 @@
+<svg width="256" height="256" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Concept A - Aperture Clamp">
+<rect x="5" y="5" width="246" height="246" rx="51" fill="#10131A"/>
+<rect x="5" y="5" width="246" height="246" rx="51" stroke="#50C9EE" stroke-width="10"/>
+<path id="chevron-left" d="M44 88L84 128L44 168" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke="#50C9EE"/>
+<path id="chevron-right" d="M212 88L172 128L212 168" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" stroke="#34D399"/>
+<path id="play-core" d="M109 98L153 128L109 158V98Z" fill="#ECEEF5"/>
+</g>
+</svg>

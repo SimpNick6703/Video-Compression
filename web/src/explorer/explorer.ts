@@ -309,7 +309,9 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.clearRect(0, 0, width, height);
 
-        const padLeft = width < 420 ? 58 : 78;
+        ctx.font = `12.5px ${monoFont}`;
+        const maxLabelW = Math.max(...rowLabels.map((lbl) => ctx.measureText(lbl).width));
+        const padLeft = Math.max(width < 420 ? 74 : 84, Math.ceil(maxLabelW) + 18);
         const padRight = width < 420 ? 14 : 24;
         const padTop = 28;
         const padBottom = 56;
@@ -334,7 +336,7 @@ function setupEncodeChart(canvas: HTMLCanvasElement): () => void {
         const barH = Math.min(40, rowHeight * 0.45);
         barRects = [];
 
-        ctx.font = `12px ${monoFont}`;
+        ctx.font = `12.5px ${monoFont}`;
         ctx.textBaseline = 'middle';
 
         rowLabels.forEach((rowLabel, rowIdx) => {
@@ -443,6 +445,9 @@ export function initExplorer(): ExplorerController {
 
     const navBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.nav-btn'));
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.content-section'));
+    const tabScrollPositions = new Map<string, number>();
+    let activeTab =
+        sections.find((sec) => !sec.classList.contains('hidden-section'))?.id ?? 'sec-architecture';
 
     const chartCanvas = document.getElementById('encodeChart');
     const redrawChart =
@@ -467,8 +472,12 @@ export function initExplorer(): ExplorerController {
         requestAnimationFrame(() => heroBars.classList.add('is-loaded'));
     }
 
-    function showSection(sectionId: string): void {
+    function showSection(sectionId: string, skipScrollRestore = false): void {
         const resolved = resolveSectionTarget(sectionId);
+        if (resolved.topTab !== activeTab) {
+            tabScrollPositions.set(activeTab, window.scrollY);
+            activeTab = resolved.topTab;
+        }
         navBtns.forEach((btn) => {
             const isMatch = btn.dataset.target === resolved.topTab;
             btn.classList.toggle('tab-active', isMatch);
@@ -478,6 +487,12 @@ export function initExplorer(): ExplorerController {
         sections.forEach((sec) => {
             sec.classList.toggle('hidden-section', sec.id !== resolved.topTab);
         });
+        if (!skipScrollRestore) {
+            window.scrollTo({
+                top: tabScrollPositions.get(resolved.topTab) ?? 0,
+                behavior: 'instant',
+            });
+        }
         if (resolved.topTab === 'sec-pipeline' && redrawChart) {
             requestAnimationFrame(redrawChart);
         }
@@ -507,7 +522,7 @@ export function initExplorer(): ExplorerController {
             const target = trigger.dataset.navTarget;
             if (!target) return;
             const resolved = resolveSectionTarget(target);
-            showSection(target);
+            showSection(target, true);
             if (resolved.scrollTargetId) {
                 const el = document.getElementById(resolved.scrollTargetId);
                 if (el) {
@@ -535,7 +550,7 @@ export function initExplorer(): ExplorerController {
         const resolved = resolveHashRoute(id, enclosingSection);
         if (!resolved) return;
 
-        showSection(resolved.topTab);
+        showSection(resolved.topTab, Boolean(target));
         if (target) {
             let ancestor: HTMLElement | null = target.parentElement;
             while (ancestor) {
@@ -821,6 +836,459 @@ export function initExplorer(): ExplorerController {
             setSchematicView(btn.dataset.schematic ?? 'path3');
         });
     });
+
+    // --- Interactive Pipeline Decision State Machine ---
+    type SmRouteKey = 'sdr-gpu' | 'hdr-hevc-gpu' | 'hdr-h264-gpu' | 'cpu-fallback';
+    type SmStageKey = 'gpu-direct' | 'gpu-hdr-sdr' | 'cpu-serial';
+    type SmOutputKey = 'sdr' | 'hdr';
+    type SmDecodeKey = 'hw' | 'cpu';
+
+    interface SmRouteConfig {
+        stage: SmStageKey;
+        output: SmOutputKey;
+        decode: SmDecodeKey;
+        summary: string;
+    }
+
+    const SM_ROUTES: Record<SmRouteKey, SmRouteConfig> = {
+        'sdr-gpu': {
+            stage: 'gpu-direct',
+            output: 'sdr',
+            decode: 'hw',
+            summary:
+                'SDR (8/10-bit) + GPU -> GPU/CPU Decode -> GPU Scale (if needed) -> No Tone-Map -> 2-Part GPU Split -> SDR 8-bit MP4 (10-bit kept unscaled on NVENC HEVC).',
+        },
+        'hdr-hevc-gpu': {
+            stage: 'gpu-direct',
+            output: 'hdr',
+            decode: 'hw',
+            summary:
+                'HDR10 / HLG + GPU + HEVC -> GPU/CPU Decode -> GPU Scale (if needed) -> Skip Tone-Map -> 2-Part GPU Split HEVC -> HDR 8-bit or 10-bit Preserved.',
+        },
+        'hdr-h264-gpu': {
+            stage: 'gpu-hdr-sdr',
+            output: 'sdr',
+            decode: 'cpu',
+            summary:
+                'HDR10 / HLG + GPU + H.264 -> Decode (always CPU on VA-API) -> CPU Scale + zscale/Hable Tone-Map -> 2-Part GPU Split H.264 -> SDR 8-bit MP4.',
+        },
+        'cpu-fallback': {
+            stage: 'cpu-serial',
+            output: 'sdr',
+            decode: 'cpu',
+            summary:
+                'No GPU Encoder -> CPU Decode -> CPU Scale (+ CPU Tone-Map if HDR) -> 1-Part Contiguous CPU Encode (libx265 / libx264) -> SDR 8-bit MP4 (or 10-bit Win x265 on SDR 10-bit).',
+        },
+    };
+
+    const DECODE_NOTES: Record<SmDecodeKey, string> = {
+        hw: 'GPU Decode (VRAM): H.264 8-bit 4:2:0, HEVC 8/10-bit 4:2:0, and AV1 (RTX 30+, RX 6000+, Intel 11th+, M3+). VA-API drops to CPU decode on HDR -> SDR.',
+        cpu: 'CPU Decode -> Upload: 10-bit or 4:2:2 H.264, 4:2:2 HEVC (Mac depends on silicon), VP9, and MPEG-4 decode on CPU threads before GPU scale/encode.',
+    };
+
+    const smTriggers = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sm-trigger]'));
+    const smRouteNodes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sm-route]'));
+    const smStageNodes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sm-stage]'));
+    const smOutputNodes = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sm-output]'));
+    const smDecodeCards = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-sm-decode]'));
+    const smDecodeReadout = document.getElementById('sm-decode-readout');
+    const smTraceSummary = document.getElementById('sm-trace-summary');
+
+    let currentSmRoute: SmRouteKey = 'sdr-gpu';
+
+    function setSmDecode(decodeKey: SmDecodeKey): void {
+        smDecodeCards.forEach((card) => {
+            const match = card.dataset.smDecode === decodeKey;
+            card.classList.toggle('is-selected', match);
+            card.setAttribute('aria-pressed', String(match));
+        });
+        if (smDecodeReadout) {
+            smDecodeReadout.textContent = DECODE_NOTES[decodeKey];
+        }
+    }
+
+    function setSmRoute(routeKey: SmRouteKey, syncDecode = true): void {
+        const cfg = SM_ROUTES[routeKey] ?? SM_ROUTES['sdr-gpu'];
+        currentSmRoute = routeKey;
+
+        smTriggers.forEach((btn) => {
+            const match = btn.dataset.smTrigger === routeKey;
+            btn.classList.toggle('sm-btn-active', match);
+            btn.setAttribute('aria-pressed', String(match));
+        });
+        smRouteNodes.forEach((node) => {
+            const match = node.dataset.smRoute === routeKey;
+            node.classList.toggle('is-active', match);
+            node.setAttribute('aria-pressed', String(match));
+        });
+        smStageNodes.forEach((node) => {
+            const match = node.dataset.smStage === cfg.stage;
+            node.classList.toggle('is-active', match);
+            node.setAttribute('aria-pressed', String(match));
+        });
+        smOutputNodes.forEach((node) => {
+            const match = node.dataset.smOutput === cfg.output;
+            node.classList.toggle('is-active', match);
+            node.setAttribute('aria-pressed', String(match));
+        });
+        if (syncDecode) {
+            setSmDecode(cfg.decode);
+        }
+        if (smTraceSummary) {
+            smTraceSummary.textContent = cfg.summary;
+        }
+    }
+
+    smTriggers.forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.smTrigger as SmRouteKey | undefined;
+            if (key && key in SM_ROUTES) setSmRoute(key, true);
+        });
+    });
+
+    smRouteNodes.forEach((node) => {
+        node.addEventListener('click', () => {
+            const key = node.dataset.smRoute as SmRouteKey | undefined;
+            if (key && key in SM_ROUTES) setSmRoute(key, true);
+        });
+    });
+
+    smStageNodes.forEach((node) => {
+        node.addEventListener('click', () => {
+            const stage = node.dataset.smStage as SmStageKey | undefined;
+            if (stage === 'gpu-direct') {
+                setSmRoute(currentSmRoute === 'sdr-gpu' ? 'hdr-hevc-gpu' : 'sdr-gpu', true);
+            } else if (stage === 'gpu-hdr-sdr') {
+                setSmRoute('hdr-h264-gpu', true);
+            } else if (stage === 'cpu-serial') {
+                setSmRoute('cpu-fallback', true);
+            }
+        });
+    });
+
+    smOutputNodes.forEach((node) => {
+        node.addEventListener('click', () => {
+            const out = node.dataset.smOutput as SmOutputKey | undefined;
+            if (out === 'hdr') {
+                setSmRoute('hdr-hevc-gpu', true);
+            } else if (out === 'sdr') {
+                const sdrOrder: SmRouteKey[] = ['sdr-gpu', 'hdr-h264-gpu', 'cpu-fallback'];
+                const idx = sdrOrder.indexOf(currentSmRoute);
+                const next = sdrOrder[(idx + 1) % sdrOrder.length];
+                setSmRoute(next, true);
+            }
+        });
+    });
+
+    smDecodeCards.forEach((card) => {
+        card.addEventListener('click', () => {
+            const dec = card.dataset.smDecode as SmDecodeKey | undefined;
+            if (!dec) return;
+            setSmDecode(dec);
+            if (dec === 'hw' && currentSmRoute === 'cpu-fallback') {
+                setSmRoute('sdr-gpu', false);
+            }
+        });
+    });
+
+    setSmRoute('sdr-gpu', true);
+
+    // --- Shared helper for bidirectional button + card explorers ---
+    function syncSelectableGroup(selectorAttr: string, selectedKey: string): void {
+        document.querySelectorAll<HTMLElement>(`[${selectorAttr}]`).forEach((el) => {
+            const match = el.getAttribute(selectorAttr) === selectedKey;
+            if (el.classList.contains('sm-btn')) {
+                el.classList.toggle('sm-btn-active', match);
+            } else {
+                el.classList.toggle('is-active', match);
+            }
+            el.setAttribute('aria-pressed', String(match));
+        });
+    }
+
+    function bindInteractiveGroup<K extends string>(
+        selectorAttr: string,
+        defaultKey: NoInfer<K>,
+        handlers: Record<K, () => void>,
+    ): void {
+        document.querySelectorAll<HTMLElement>(`[${selectorAttr}]`).forEach((el) => {
+            el.addEventListener('click', () => {
+                const key = el.getAttribute(selectorAttr) as K | null;
+                if (key && key in handlers) {
+                    syncSelectableGroup(selectorAttr, key);
+                    handlers[key]();
+                }
+            });
+        });
+        syncSelectableGroup(selectorAttr, defaultKey);
+        handlers[defaultKey]();
+    }
+
+    function bindTextGroup<T extends Record<string, string>>(
+        selectorAttr: string,
+        summaryId: string,
+        entries: T,
+        defaultKey: keyof T & string,
+    ): void {
+        const handlers = (Object.keys(entries) as Array<keyof T & string>).reduce(
+            (acc, key) => {
+                acc[key] = (): void => {
+                    const el = document.getElementById(summaryId);
+                    if (el) el.textContent = entries[key];
+                };
+                return acc;
+            },
+            {} as Record<keyof T & string, () => void>,
+        );
+        bindInteractiveGroup<keyof T & string>(selectorAttr, defaultKey, handlers);
+    }
+
+    // --- Dataflow Benchmark Version Explorer ---
+    type BenchVerKey = 'v115' | 'v116pre' | 'v116' | 'current';
+    interface BenchProfile {
+        pcieVal: string;
+        pcieWidth: string;
+        pcieTone: string;
+        pcieBarClass: string;
+        pcieSub: string;
+        cpuVal: string;
+        cpuWidth: string;
+        cpuTone: string;
+        cpuBarClass: string;
+        cpuSub: string;
+        timeVal: string;
+        timeWidth: string;
+        timeTone: string;
+        timeBarClass: string;
+        timeSub: string;
+        summary: string;
+    }
+
+    const BENCH_PROFILES: Record<BenchVerKey, BenchProfile> = {
+        v115: {
+            pcieVal: '~128 GB (2 roundtrips)',
+            pcieWidth: '100%',
+            pcieTone: 'vc-tone-danger',
+            pcieBarClass: 'df-meter-warn',
+            pcieSub: 'Fake 2-pass downloaded & uploaded raw frames twice',
+            cpuVal: '38%',
+            cpuWidth: '38%',
+            cpuTone: 'vc-tone-warn',
+            cpuBarClass: 'df-meter-warn',
+            cpuSub: 'Peak RAM: 661 MB · GPU NVDEC 70% · CUDA 34%',
+            timeVal: '38.7 s',
+            timeWidth: '100%',
+            timeTone: 'vc-tone-danger',
+            timeBarClass: 'df-meter-warn',
+            timeSub: '2 passes · CPU software scale (x2)',
+            summary: 'v1.1.5: Executed 2 full passes and scaled frames in CPU software twice (~128 GB PCIe traffic, 38.7 s).',
+        },
+        v116pre: {
+            pcieVal: '~19.74 GB (H2D scaled)',
+            pcieWidth: '16%',
+            pcieTone: 'vc-tone-accent',
+            pcieBarClass: 'df-meter-warn',
+            pcieSub: 'Omitted -hwaccel cuda; decoded on CPU host threads',
+            cpuVal: '80% (NVENC starved)',
+            cpuWidth: '80%',
+            cpuTone: 'vc-tone-danger',
+            cpuBarClass: 'df-meter-warn',
+            cpuSub: 'Peak RAM: 964 MB · GPU NVDEC 0% (idle) · CUDA 15%',
+            timeVal: '30.1 s',
+            timeWidth: '78%',
+            timeTone: 'vc-tone-accent',
+            timeBarClass: 'df-meter-warn',
+            timeSub: '1 pass · CPU software decode + CPU scale',
+            summary: 'v1.1.6-pre (Path 1): Omitted -hwaccel cuda, leaving NVDEC idle at 0% and bottlenecking on 80% CPU decode.',
+        },
+        v116: {
+            pcieVal: '~64.41 GB (1 roundtrip)',
+            pcieWidth: '50%',
+            pcieTone: 'vc-tone-warn',
+            pcieBarClass: 'df-meter-warn',
+            pcieSub: '44.22 GB D2H raw + 19.65 GB H2D scaled frames',
+            cpuVal: '52%',
+            cpuWidth: '52%',
+            cpuTone: 'vc-tone-warn',
+            cpuBarClass: 'df-meter-warn',
+            cpuSub: 'Peak RAM: 902 MB · GPU NVDEC 57% · CUDA 35%',
+            timeVal: '24.0 s',
+            timeWidth: '62%',
+            timeTone: 'vc-tone-warn',
+            timeBarClass: 'df-meter-warn',
+            timeSub: '1 pass · GPU NVDEC + CPU Lanczos scaling',
+            summary: 'v1.1.6 (Path 2): GPU NVDEC decoded, but CPU Lanczos scaling forced a 64.41 GB PCIe roundtrip and 52% CPU usage.',
+        },
+        current: {
+            pcieVal: '0.55 GB (-99.1%)',
+            pcieWidth: '2%',
+            pcieTone: 'vc-tone-ok',
+            pcieBarClass: 'df-meter-ok',
+            pcieSub: 'Compressed packets only vs ~128 GB in v1.1.5',
+            cpuVal: '7%',
+            cpuWidth: '7%',
+            cpuTone: 'vc-tone-ok',
+            cpuBarClass: 'df-meter-ok',
+            cpuSub: 'Peak RAM: 709 MB · GPU NVDEC 56% · CUDA 21%',
+            timeVal: '23.8 s',
+            timeWidth: '61%',
+            timeTone: 'vc-tone-ok',
+            timeBarClass: 'df-meter-ok',
+            timeSub: '1 pass · GPU NVDEC + scale_cuda in VRAM',
+            summary: 'Current (v1.3.0-rc5): Path 3 removes 99.1% of PCIe traffic down to 545 MB and cuts CPU use from 52% to 7%. Wall time stays 23.8 s because NVENC is the throughput bound.',
+        },
+    };
+
+    const benchHandlers = (Object.keys(BENCH_PROFILES) as BenchVerKey[]).reduce(
+        (acc, ver) => {
+            acc[ver] = (): void => {
+                const p = BENCH_PROFILES[ver];
+                const setBar = (valId: string, barId: string, subId: string, val: string, w: string, tone: string, barCls: string, sub: string): void => {
+                    const vEl = document.getElementById(valId);
+                    const bEl = document.getElementById(barId);
+                    const sEl = document.getElementById(subId);
+                    if (vEl) {
+                        vEl.textContent = val;
+                        vEl.className = `font-mono ${tone}`;
+                    }
+                    if (bEl) {
+                        bEl.className = barCls;
+                        bEl.style.width = w;
+                    }
+                    if (sEl) sEl.textContent = sub;
+                };
+                setBar('bench-pcie-val', 'bench-pcie-bar', 'bench-pcie-sub', p.pcieVal, p.pcieWidth, p.pcieTone, p.pcieBarClass, p.pcieSub);
+                setBar('bench-cpu-val', 'bench-cpu-bar', 'bench-cpu-sub', p.cpuVal, p.cpuWidth, p.cpuTone, p.cpuBarClass, p.cpuSub);
+                setBar('bench-time-val', 'bench-time-bar', 'bench-time-sub', p.timeVal, p.timeWidth, p.timeTone, p.timeBarClass, p.timeSub);
+                const sumEl = document.getElementById('bench-summary');
+                if (sumEl) sumEl.textContent = p.summary;
+            };
+            return acc;
+        },
+        {} as Record<BenchVerKey, () => void>,
+    );
+    bindInteractiveGroup('data-bench-ver', 'current', benchHandlers);
+
+    // --- HDR & Color Interactive Explorers ---
+    const CODEC_SUMMARIES: Record<'h264' | 'hevc' | 'av1', string> = {
+        h264: 'H.264 (AVC): Baseline (100% bitrate). Plays on almost everything; output for compatibility and always converts HDR to SDR.',
+        hevc: 'HEVC (H.265): Default output — needs roughly 50-70% of H.264 bitrate and supports 10-bit HDR on modern GPU encoders.',
+        av1: 'AV1: Roughly 40-60% bitrate for similar quality. Supported for hardware output in modern browsers (RTX 40 / Arc) and CLI input.',
+    };
+    bindTextGroup('data-color-codec', 'color-codec-summary', CODEC_SUMMARIES, 'hevc');
+
+    const RANGE_SUMMARIES = {
+        sdr: 'SDR (bt709, BT.709 gamut, 8-bit): Mastered for ~100 nits on standard displays; requires no tone mapping.',
+        hdr10: 'HDR10 (smpte2084, BT.2020, 10-bit): Absolute brightness up to 10,000 nits; kept directly on GPU HEVC or tone-mapped via zscale+Hable for SDR.',
+        hlg: 'HLG (arib-std-b67, BT.2020, 10-bit): Relative display gamma (~1,000 nits) common on phones and broadcast; tone mapping takes up to 1.5x HDR10 CPU time.',
+    };
+    bindTextGroup('data-color-range', 'color-range-summary', RANGE_SUMMARIES, 'hdr10');
+
+    const CASE_SUMMARIES = {
+        sdr: 'SDR source + HEVC or H.264 -> SDR output processed on GPU when supported (nothing to convert).',
+        'hdr10-gpu': 'HDR 10-bit source + GPU HEVC -> HDR 10-bit (Main 10) processed on GPU with zero CPU tone mapping.',
+        'hdr8-gpu': 'HDR 8-bit source + GPU HEVC -> HDR 8-bit (Main) processed on GPU; bit depth follows source.',
+        'hdr-h264': 'HDR (any depth) + H.264 -> SDR 8-bit via CPU tone mapping because HDR H.264 lacks broad playback support.',
+        'hdr-cpu': 'HDR (any depth) + CPU HEVC -> SDR 8-bit via CPU tone mapping because bundled x265 is 8-bit on Linux and macOS.',
+    };
+    bindTextGroup('data-color-case', 'color-case-summary', CASE_SUMMARIES, 'hdr10-gpu');
+
+    const HDR_CLIPS = {
+        '4k-8s': {
+            hevcSize: '16.12 MB',
+            hevcTime: '8.5 s',
+            hevcCpu: '2%',
+            h264Size: '16.50 MB',
+            h264Time: '31.0 s',
+            h264Cpu: '72%',
+            summary: 'HDR10 HEVC 4K60, 8.5 s -> 20 MB (stays 4K): Keeping HDR in HEVC runs 3.6x faster (8.5 s vs 31.0 s) at 2% CPU instead of 72%.',
+        },
+        '4k-12s': {
+            hevcSize: '17.20 MB',
+            hevcTime: '6.2 s',
+            hevcCpu: '3%',
+            h264Size: '16.73 MB',
+            h264Time: '21.4 s',
+            h264Cpu: '72%',
+            summary: 'HDR10 HEVC 4K60, 12 s -> 20 MB (scaled to 1440p): HEVC keeps HDR in 6.2 s at 3% CPU vs 21.4 s at 72% CPU for H.264 SDR.',
+        },
+        'av1-17s': {
+            hevcSize: '4.64 MB',
+            hevcTime: '3.9 s',
+            hevcCpu: '3%',
+            h264Size: '4.53 MB',
+            h264Time: '9.3 s',
+            h264Cpu: '52%',
+            summary: 'HDR10 AV1 720p60, 17 s -> 5 MB (stays 720p): HEVC keeps HDR in 3.9 s at 3% CPU vs 9.3 s at 52% CPU for H.264 SDR.',
+        },
+    };
+    bindInteractiveGroup('data-hdr-clip', '4k-8s', (Object.keys(HDR_CLIPS) as Array<keyof typeof HDR_CLIPS>).reduce((acc, k) => {
+        acc[k] = (): void => {
+            const c = HDR_CLIPS[k];
+            const setTxt = (id: string, val: string): void => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setTxt('hdr-hevc-size', c.hevcSize);
+            setTxt('hdr-hevc-time', c.hevcTime);
+            setTxt('hdr-hevc-cpu-txt', c.hevcCpu);
+            setTxt('hdr-h264-size', c.h264Size);
+            setTxt('hdr-h264-time', c.h264Time);
+            setTxt('hdr-h264-cpu-txt', c.h264Cpu);
+            setTxt('hdr-clip-summary', c.summary);
+            const bar1 = document.getElementById('hdr-hevc-cpu-bar');
+            const bar2 = document.getElementById('hdr-h264-cpu-bar');
+            if (bar1) bar1.style.width = c.hevcCpu;
+            if (bar2) bar2.style.width = c.h264Cpu;
+        };
+        return acc;
+    }, {} as Record<keyof typeof HDR_CLIPS, () => void>));
+
+    document.querySelectorAll<HTMLElement>('[data-hdr-side]').forEach((card) => {
+        card.addEventListener('click', () => {
+            const side = card.dataset.hdrSide;
+            if (side) syncSelectableGroup('data-hdr-side', side);
+        });
+    });
+
+    const SPLIT_CLIPS = {
+        '170s-110mb': {
+            v12Gap: 'Gap: 43 ms',
+            v12Stats: '41.8 s · 99.57 MB · 4,693 kbps video',
+            v13Gap: 'Gap: none',
+            v13Stats: '42.3 s · 99.53 MB · 4,691 kbps video',
+            summary: '4K60, 170 s (110 MB, audio copied): v1.3.0-rc5 eliminates the 43 ms split-point gap completely.',
+        },
+        'vfr-110mb': {
+            v12Gap: 'Gap: 486 ms',
+            v12Stats: '42.3 s · 99.61 MB · 4,337 kbps video',
+            v13Gap: 'Gap: none',
+            v13Stats: '42.9 s · 99.62 MB · 4,348 kbps video',
+            summary: '4K, variable rate, 183 s (110 MB, audio copied): v1.3.0-rc5 eliminates the 486 ms split-point gap completely.',
+        },
+        'vfr-20mb': {
+            v12Gap: 'Gap: 486 ms',
+            v12Stats: '42.2 s · 18.51 MB · 639 kbps video',
+            v13Gap: 'Gap: none',
+            v13Stats: '46.4 s · 18.48 MB · 703 kbps (+10%) video',
+            summary: '4K, variable rate, 183 s (20 MB, audio re-encoded): v1.3.0-rc5 removes the 486 ms gap and increases video bitrate by +10%.',
+        },
+    };
+    bindInteractiveGroup('data-split-clip', '170s-110mb', (Object.keys(SPLIT_CLIPS) as Array<keyof typeof SPLIT_CLIPS>).reduce((acc, k) => {
+        acc[k] = (): void => {
+            const c = SPLIT_CLIPS[k];
+            const setTxt = (id: string, val: string): void => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = val;
+            };
+            setTxt('split-v12-gap', c.v12Gap);
+            setTxt('split-v12-stats', c.v12Stats);
+            setTxt('split-v13-gap', c.v13Gap);
+            setTxt('split-v13-stats', c.v13Stats);
+            setTxt('split-clip-summary', c.summary);
+        };
+        return acc;
+    }, {} as Record<keyof typeof SPLIT_CLIPS, () => void>));
 
     // --- Dataflow sub-navigation scroll spy ---
     const subnavList = document.querySelector<HTMLElement>('.df-subnav-list');
