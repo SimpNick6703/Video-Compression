@@ -4,6 +4,7 @@
  * the BPP calculator simulator, hardware priority matrix, and dataflow controls.
  */
 
+import { initSvgPreview } from '../ui/svgPreview.ts';
 import {
     computeNextTabIndex,
     resolveHashRoute,
@@ -1390,9 +1391,21 @@ export function initExplorer(): ExplorerController {
         return acc;
     }, {} as Record<keyof typeof SPLIT_CLIPS, () => void>));
 
-    // --- Content List Scrollspy, Smooth Anchors, and Scroll-to-Top ---
+    // --- Content List Scrollspy, Smooth Anchors, SVG Preview, and Scroll-to-Top ---
+    const svgPreview = initSvgPreview();
     document.addEventListener('click', (evt) => {
         if (!(evt.target instanceof Element)) return;
+
+        const svgTrigger = evt.target.closest<HTMLButtonElement>('.diagram-preview-trigger');
+        if (svgTrigger) {
+            const img = svgTrigger.querySelector('img');
+            const src = img?.currentSrc || img?.getAttribute('src') || '';
+            if (img && src) {
+                svgPreview.open(src, img.alt);
+            }
+            return;
+        }
+
         const link = evt.target.closest<HTMLAnchorElement>('.toc-link');
         if (!link || !link.hash) return;
         const targetId = link.hash.slice(1);
