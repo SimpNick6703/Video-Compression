@@ -35,6 +35,7 @@ PRESET_CODECS = ["hevc", "h264"]
 SOURCE_PACKAGE = "videocompress"
 FFMPEG_BINARIES = ["ffmpeg", "ffprobe"]
 OUTPUT_DIR = "dist"
+WINDOWS_ICON_PATH = Path(__file__).resolve().parent / "installer" / "icon.ico"
 
 # Filters the hardware-resident pipelines rely on, per platform
 REQUIRED_FILTERS = {
@@ -692,6 +693,8 @@ def build_executable(script_path: str, target_mb: int, codec: str, work_dir: str
             dest_dir=work_dir,
         )
         extra_args.append(f"--version-file={version_file_path}")
+        if WINDOWS_ICON_PATH.is_file():
+            extra_args.append(f"--icon={WINDOWS_ICON_PATH}")
     
     repo_root = str(Path(".").resolve())
     cmd = [

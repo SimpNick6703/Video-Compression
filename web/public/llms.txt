@@ -1,0 +1,341 @@
+# Video-Compression
+
+> Deterministic, hardware-accelerated video compression CLI, Windows shell integration, and zero-upload browser compressor targeting strict Discord upload limits (20 MB, 50 MB, 100 MB, 1024 MB) using Bits-Per-Pixel (BPP) planning, keyframe byte-splitting, and zero-copy GPU pipelines.
+
+## Links
+
+- [GitHub Repository](https://github.com/SimpNick6703/Video-Compression)
+- [Latest Releases (Binaries & Windows Installer)](https://github.com/SimpNick6703/Video-Compression/releases)
+- [Interactive Architecture Explorer & Browser Compressor](https://simpnick6703.github.io/Video-Compression/)
+- [Minimal FFmpeg Builds Companion Repo](https://github.com/SimpNick6703/ffmpeg-minimal-builds)
+- [Live llms.txt Index](https://simpnick6703.github.io/Video-Compression/llms.txt)
+
+---
+
+## Installation & Usage Guide
+
+### 1. Windows Right-Click Context Menu Installer
+
+To compress videos directly from Windows File Explorer:
+
+1. Download `VideoCompression-Setup-win64-<version>.exe` from the [Latest Releases](https://github.com/SimpNick6703/Video-Compression/releases) page.
+2. Run the installer. It installs for the current user only (no administrator prompt required) and asks you to choose your default codec (`HEVC` or `H.264`; reinstall to change, updates preserve your previous choice, and silent first installs default to `HEVC` unless `/CODEC=h264` is passed).
+3. Right-click any `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm`, `.m4v`, `.flv`, or `.3gp` file and open the **Video-Compression** submenu (on Windows 11, click **Show more options** first) to pick:
+   - *Compress to 20 MB*
+   - *Compress to 50 MB*
+   - *Compress to 100 MB*
+   - *Compress to 1 GB*
+   - *Custom...* (prompts for a custom target size in MB via `--custom`)
+4. Uninstalling removes the installed files and `HKEY_CURRENT_USER\Software\Classes` registry entries cleanly.
+
+### 2. Standalone Native Executables (Zero-Install Drag & Drop / CLI)
+
+Prebuilt standalone executables bundle lightweight FFmpeg/FFprobe binaries from `SimpNick6703/ffmpeg-minimal-builds`:
+
+- **Windows:** Download `{size}mb-{codec}-win64-{version}.exe` (e.g., `100mb-hevc-win64-v1.3.1.exe`). Drag and drop a video onto the `.exe` or run from a terminal:
+  `./100mb-hevc-win64-v1.3.1.exe <input.mp4> [output.mp4] [target_size_in_mb]`
+- **Linux:** Download `{size}mb-{codec}-linux-{version}`, mark executable (`chmod +x {size}mb-{codec}-linux-{version}`), and run `./{size}mb-{codec}-linux-{version} <input.mp4> [output.mp4] [target_size_in_mb]`.
+  - Requires `glibc >= 2.38` (e.g., Ubuntu 24.04 or Debian 13; older distros like Ubuntu 22.04 / Debian 12 should run from Python source).
+  - Requires VA-API runtime libraries (`libva2`, `libva-drm2`, `libdrm2`, e.g. `sudo apt install libva2 libva-drm2 libdrm2`).
+- **macOS:** Download `{size}mb-{codec}-macos-arm64-{version}` (Apple Silicon), run `chmod +x`, and execute in terminal (allow in **Settings > Privacy & Security** on first launch). Intel Macs (`x86_64`) can build native executables locally via `python build.py`.
+
+### 3. Native Python CLI (From Source)
+
+Requirements: Python `3.11+` and FFmpeg on `PATH` (with `zscale` and `tonemap` filters for HDR-to-SDR), or run `python build.py` once to fetch the minimal FFmpeg binaries.
+
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e ".[dev,build]"      # CLI runtime only needs `rich`; dev adds pytest/ruff/psutil; build adds pyinstaller
+```
+
+Syntax and options:
+
+```bash
+python videocompress <input.mp4> [output.mp4] [target_size_in_mb] [codec] [--custom] [--verbose]
+python -m videocompress <input.mp4> [output.mp4] [target_size_in_mb] [codec] [--custom] [--verbose]
+videocompress <input.mp4> [output.mp4] [target_size_in_mb] [codec]  # after `pip install -e .`
+```
+
+- `<input.mp4>` (required): Input path with file extension.
+- `[output.mp4]` (optional): Output path with file extension (defaults to `<input>_<size>MB.mp4`).
+- `[target_size_in_mb]` (optional, default `100`): Target size in MB (`20`, `50`, `100`, `1024`, or any custom number).
+- `[codec]` (optional, default `hevc`): `hevc` (H.265) or `h264` (H.264).
+- `--custom`: Prompts interactively for target size in MB at startup.
+- `--verbose` / `-v` (or `DEBUG=1`): Prints encoder probes, pipeline tier, split point, bitrates, and FFmpeg commands.
+- Optional arguments can appear in any order; values are inferred by type (numeric = MB target, `hevc`/`h264` = codec, existing file with extension = input, second path with extension = output).
+- Exit codes: `0` success, `1` failure (including already smaller than target), `130` Ctrl+C cancelled (partial output removed). Failures write `<video name>_compress-error.log` next to the input.
+
+### 4. Requirements & Key Behavior Notes
+
+- **NVIDIA GPUs:** Prebuilt executables (`v1.1.4+`) require NVIDIA driver `610.0` or newer for NVENC (`nvidia-smi` to check). GTX 900 and 10 series cards max out at driver 580 and automatically fall back to the next available encoder.
+- **Audio Handling:** Audio is stream-copied untouched unless it is lossless (`PCM`, `FLAC`) or exceeds `160 kbps` and would consume more than `10%` of the target budget, in which case it is re-encoded to `128 kbps` stereo AAC. Only the first audio track is kept; subtitles are not copied.
+- **Unsupported / Special Cases:** `.ts`, `.mts`, `.m2ts`, `.wmv`, `.mpg`, `.mpeg`, VP8, ProRes, FLV1, and 8-bit PCM/ADPCM `.avi` audio are unsupported by the bundled minimal FFmpeg. Drop one video at a time.
+- **Privacy & License:** Runs 100% offline with networking disabled in the bundled FFmpeg; licensed under **GPL-3.0-or-later**.
+
+---
+
+## Web App Sections
+
+### [Architecture](#sec-architecture)
+
+- Overview of the zero-config pipeline targeting strict Discord upload limits with local probing, Bits-Per-Pixel planning, parallel GPU workers, and local processing.
+- Includes direct actions to **Compress in Browser** (`#sec-compress`) or **Download Native CLI** (`https://github.com/SimpNick6703/Video-Compression/releases`), plus a drag-and-drop native CLI demonstration (`./20mb-hevc-win64-v1.3.1.exe input.mp4`).
+- **Discord Preset Tiers:**
+  - `20 MB`: Free Tier & Server Level 1 Boosts (DMs, Group DMs, servers below Level 2)
+  - `50 MB`: Server Level 2 Boosts & Basic Nitro
+  - `100 MB`: Server Level 3 Boosts
+  - `1024 MB`: $10 Nitro Users (1 GB upload cap)
+
+### [Pipeline & Engine](#sec-pipeline)
+
+- **Five-Stage Native CLI Pipeline:**
+  1. **Input:** Drag-and-drop onto a preset executable, Windows right-click menu, or CLI.
+  2. **Probe:** `ffprobe` extracts duration, resolution, FPS, audio, and HDR tags; exits early if already under target.
+  3. **Smart Split:** For GPU encoders, splits at the keyframe nearest 50% of total byte weight; CPU encodes remain unsplit.
+  4. **Dual Encode:** Two concurrent FFmpeg workers process chunks in parallel with on-chip rate control (plus lookahead/pre-analysis on NVENC, AMF, QSV).
+  5. **Stitch:** Joins chunks via FFmpeg's `concat` demuxer with source audio and `-movflags +faststart` (relocates `moov` atom to front for streaming without re-encoding).
+- **Progress Aggregation:** Thread-safe `ProgressTracker` parses stderr from both concurrent FFmpeg instances into unified ETA and speed metrics.
+- **Decode & Execution Decision Matrix** (verified across 464 real encodes on 29 inputs with FFmpeg n9.1):
+  - `H.264 8-bit 4:2:0`, `HEVC 8-bit/10-bit 4:2:0`: GPU decode on NVIDIA/AMD/Intel/Apple.
+  - `H.264 10-bit / 4:2:2`, `HEVC 4:2:2` (most GPUs), `VP9`, `MPEG-4`: CPU decode.
+  - `AV1 8-bit/10-bit`: GPU decode on RTX 30+, RX 6000 / Intel 11th Gen+, Apple M3+, else CPU.
+- **Pipeline Tiers & Exceptions:**
+  - **zero-copy:** Decode, scale, and encode stay in GPU memory.
+  - **upload:** CPU decode followed by GPU upload, scale, and encode.
+  - **legacy:** Automatic single retry on failed GPU pipeline (scales on CPU except on NVENC; does not switch to CPU encoder; HDR-to-SDR has no retry).
+  - **Rule to remember:** HDR survives only as HEVC on a GPU encoder; every other HDR path converts to SDR on the CPU.
+  - Very wide videos exceeding hardware encoder limits (e.g., `4,096 px` for most H.264 GPU encoders) fail without CPU fallback.
+
+### [Dataflow & Schematics](#sec-dataflow)
+
+- Reference baseline measurement (`1920x1080 @ 60 fps` H.264 High, `236.95 s`, `14,216` frames, `457.00 MB` -> `< 100.00 MB` (`88.48 MB`, `3,132 kbps`) on RTX 4060 laptop + Ryzen 7 7435HS):
+  - **Path 1 (`v1.1.6-pre`, CPU decode):** `19.74 GB` PCIe, `80%` CPU (NVENC starved), `964 MB` RAM, `30.1 s`.
+  - **Path 2 (`v1.1.6`, Legacy hybrid GPU decode + CPU Lanczos scale):** `64.41 GB` PCIe roundtrip (`44.22 GB` D2H + `19.65 GB` H2D), `~52%` CPU, `902 MB` RAM, `24.0 s`.
+  - **Path 3 (`v1.3.0-rc5`, Zero-copy GPU scaling):** `545.5 MB` PCIe (`-99.1%` bus traffic), `7%` CPU, `709 MB` RAM, `23.8 s` using vendor-native scalers (`scale_cuda`, `scale_vaapi`, `vpp_amf`, `vpp_qsv`, `scale_vt`).
+  - Comparison against `v1.1.5` 2-pass downscaled: `~128 GB` PCIe, `38%` CPU, `661 MB` RAM, `38.7 s`.
+- **Interactive Mode Explorer & Split/Stitch Schematics:** Shows packet-header-only probing (`ffprobe -select_streams v:0 -show_entries packet=pts_time,size,flags -of csv=p=0` under `10 MB` RAM), worker 2 `-avoid_negative_ts make_zero`, and concat stitching.
+
+### [HDR & Color](#sec-color)
+
+- **Codecs:** `H.264 (AVC)` (100% baseline bitrate, broadest compatibility, always SDR when source is HDR), `HEVC (H.265)` (~50–70% bitrate, default output, supports 10-bit Main 10 & preserves HDR on GPU), `AV1` (~40–60% bitrate, hardware browser output & CLI input).
+- **Color Depth:** 8-bit (`256` levels, `16.7M` colors, `12.4 MB` raw 4K NV12) vs 10-bit (`1,024` levels, `1.07B` colors, `24.9 MB` raw 4K P010).
+- **Dynamic Range:** SDR (`BT.709`, ~100 nits), HDR10 (`PQ` / `smpte2084`, `BT.2020`, up to 10,000 nits), HLG (`arib-std-b67`, `BT.2020`, ~1,000 nits). Only `PQ` and `HLG` transfer tags count as HDR; Dolby Vision profile 5 is treated as SDR.
+- **CPU Tone Mapping Pipeline (HDR -> SDR):**
+  1. Linearize: `zscale=t=linear:npl=100`, `format=gbrpf32le`
+  2. Gamut (`BT.2020` -> `BT.709`): `zscale=p=bt709`
+  3. Compress range: `tonemap=hable:desat=0`
+  4. Re-encode SDR: `zscale=t=bt709:m=bt709:r=tv`
+- **Measured HDR & Split Benchmarks (`v1.3.0-rc5` vs `v1.2.0`):**
+  - 4K60 HDR10 8.5 s -> 20 MB: HEVC HDR kept (`8.5 s`, `2%` CPU, `16.12 MB`) vs H.264 SDR (`31.0 s`, `72%` CPU, `16.50 MB`).
+  - 4K60 HDR10 12 s -> 20 MB (1440p): HEVC HDR kept (`6.2 s`, `3%` CPU, `17.20 MB`) vs H.264 SDR (`21.4 s`, `72%` CPU, `16.73 MB`).
+  - Elimination of `43 ms` / `486 ms` split gaps present in `v1.2.0` (`none` in `v1.3.0-rc5`).
+
+### [Compress](#sec-compress)
+
+- **100% Local Zero-Upload Browser Compressor:** Probes locally via Mediabunny, plans resolution/bitrate via BPP (`>= 0.04`), and encodes client-side using a 3-tier execution engine:
+  - **Auto (Best Tier):** Tier 1 (WebCodecs Hardware) -> Tier 2 (WebCodecs Software) -> Tier 3 (Cached FFmpeg.wasm CPU, `~31 MB` single-threaded WASM, `~1.5 GB` safe RAM limit).
+  - **Force FFmpeg WASM:** Direct Tier 3 CPU `libx264`/`libx265`.
+- Supports `20 MB`, `50 MB`, `100 MB`, `1024 MB`, and custom MB targets; `HEVC (H.265)`, `H.264 (AVC)`, and `AV1` codecs; automatic `0.80x / CBR` tighter retry if VBR overshoots; real-time split-screen **Original vs Compressed** comparison view; and browser cache management.
+- **Browser Compatibility:** Requires a Secure Context (`HTTPS` or `localhost`). Windows Chrome/Edge accelerate H.264 & AV1 via NVENC/AMF/QSV; Linux Chrome/Edge require VA-API + `--enable-features=AcceleratedVideoEncoder` for HW encode (otherwise Tier 2 SW H.264); Firefox uses Tier 2 SW H.264 or Tier 3 cached FFmpeg.wasm for HEVC.
+
+### [BPP Calculator](#sec-calc)
+
+- Interactive Bits-Per-Pixel planner computing `BPP = targetBits / (duration * width * height * fps)` with clarity threshold `BPP >= 0.04`.
+- Evaluates valid height steps (`[2160, 1440, 1080, 720]` plus source height) and FPS steps (`[120, 90, 60]` plus source FPS), prioritizing candidates with `fps >= 60` and highest pixels/sec that satisfy `BPP >= 0.04`, or recommending downscaling when the target is too restrictive.
+
+### [Hardware](#sec-hw)
+
+- Probes encoders with a dummy encode in fixed OS priority order and selects the first working encoder:
+  - **Windows (`WIN32`):** `Nvidia NVENC` (requires driver 610.0+) -> `AMD AMF` -> `Intel Quick Sync (QSV)` -> `CPU Fallback (libx265/libx264)`
+  - **Linux (`LINUX`):** `Nvidia NVENC` (requires driver 610.0+) -> `VA-API` (AMD & Intel) -> `CPU Fallback (libx265/libx264)`
+  - **macOS (`MACOS`):** `Apple VideoToolbox` (Apple Silicon, AMD, Intel) -> `CPU Fallback (libx265/libx264)`
+
+---
+
+## Architecture & Pipeline Diagrams (Mermaid)
+
+Each diagram below matches the SVG renders bundled under `web/assets/`.
+
+### Pipeline & Engine Decision State Machine (`assets/decision-state-machine.svg`)
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> InputProbe : Probe stream (ffprobe)
+    InputProbe : Source Stream<br/>Codec, Bit Depth & Color Tags
+
+    state "1. Decode Codec Gate" as DecodeGate {
+        GpuDecode : GPU Decode (VRAM)<br/>H.264 8-bit 4:2:0 · HEVC 8/10-bit 4:2:0<br/>AV1 (RTX 30+, RX 6000+, 11th Gen+, M3+)
+        CpuDecode : CPU Decode -> Upload<br/>10-bit H.264 · 4:2:2 · VP9 · MPEG-4<br/>(and VA-API when HDR -> SDR)
+    }
+
+    InputProbe --> GpuDecode : HW decodable codec
+    InputProbe --> CpuDecode : CPU-only or No GPU
+
+    state "2. Color & Codec Guard" as Guard
+    Guard : Evaluate Color Range,<br/>Output Codec & GPU Availability
+
+    GpuDecode --> Guard
+    CpuDecode --> Guard
+
+    Guard --> HDR_HEVC_GPU : HDR10 / HLG + GPU + HEVC
+    Guard --> SDR_GPU : SDR + GPU Encoder (HEVC or H.264)
+    Guard --> HDR_H264_GPU : HDR10 / HLG + GPU + H.264
+    Guard --> CPU_Fallback : No GPU Encoder Available
+
+    state "3. Filter, Split & Encode" as ExecStage {
+        HDR_HEVC_GPU : HDR GPU Pipeline<br/>GPU Scale (if needed) · Skip Tone-Map<br/>2-Part Parallel GPU Split HEVC
+        SDR_GPU : SDR GPU Pipeline<br/>GPU Scale (if needed) · Zero Tone-Map<br/>2-Part Parallel GPU Split
+        HDR_H264_GPU : HDR-to-SDR Hybrid<br/>CPU Scale + zscale / Hable Tone-Map<br/>2-Part Parallel GPU Split H.264
+        CPU_Fallback : CPU Software Fallback<br/>CPU Scale + CPU Tone-Map (if HDR)<br/>1-Part Contiguous Encode (x265 / x264)
+    }
+
+    HDR_HEVC_GPU --> OutHDR : Preserves PQ / HLG HDR
+    SDR_GPU --> OutSDR : Standard SDR (10b unscaled NVENC HEVC)
+    HDR_H264_GPU --> OutSDR : Forced SDR (H.264 lacks HDR support)
+    CPU_Fallback --> OutSDR : SDR 8b (10b Win x265 on SDR 10b)
+
+    OutHDR : HDR 8-bit or 10-bit MP4<br/>Only reachable via HEVC on GPU
+    OutSDR : SDR 8-bit MP4<br/>Universal playback (+faststart)
+
+    OutHDR --> [*]
+    OutSDR --> [*]
+```
+
+### Path 1 — CPU Software Decode Bottleneck (`assets/path1.svg`)
+
+```mermaid
+flowchart LR
+    classDef cpu fill:#191b22,stroke:#f59e0b,color:#eceef5
+    classDef gpu fill:#12141b,stroke:#50c9ee,color:#eceef5
+    classDef warn fill:#191b22,stroke:#f87171,color:#eceef5
+    classDef disk fill:#10131a,stroke:#34d399,color:#eceef5
+
+    subgraph Host ["Host System RAM (CPU · 80% load)"]
+        SRC_PRE["Compressed Stream Buffer<br/>(457 MB)"]:::disk
+        CPU_DEC_PRE["CPU Software avcodec Decode<br/>(1080p60 · 14,216 frames)"]:::cpu
+        CPU_SCALE_PRE["CPU Lanczos Scaling<br/>(-vf scale=-2:720)"]:::cpu
+        SCALED_720P_PRE["Scaled 720p60 Frames<br/>(19.65 GB raw NV12)"]:::warn
+        SRC_PRE --> CPU_DEC_PRE --> CPU_SCALE_PRE --> SCALED_720P_PRE
+    end
+
+    subgraph PCIe ["PCIe Bus (One Direction · 19.74 GB)"]
+        H2D_PRE["H2D: Scaled 720p Frames<br/>(19.65 GB)"]:::warn
+        D2H_PRE["D2H: Compressed Bitstream<br/>(88.5 MB)"]:::disk
+    end
+
+    subgraph GPU ["NVIDIA GPU Silicon (VRAM)"]
+        NVDEC_IDLE["NVDEC: 0% Idle<br/>(Omitted -hwaccel cuda)"]:::warn
+        NVENC_PRE["NVENC Hardware Encoder<br/>(Starved by CPU decode)"]:::gpu
+    end
+
+    DiskPre["Disk Output<br/>(30.1 s encode)"]:::disk
+
+    SCALED_720P_PRE -->|"Saturating PCIe H2D"| H2D_PRE --> NVENC_PRE --> D2H_PRE --> DiskPre
+```
+
+### Path 2 — Legacy Hybrid Downscale Roundtrip (`assets/path2.svg`)
+
+```mermaid
+flowchart LR
+    classDef cpu fill:#191b22,stroke:#f59e0b,color:#eceef5
+    classDef gpu fill:#12141b,stroke:#50c9ee,color:#eceef5
+    classDef ok fill:#121e1b,stroke:#34d399,color:#eceef5
+
+    subgraph Host ["Host System RAM (CPU · ~52% load)"]
+        SRC_CUR["Stream Compressed Packets<br/>(457 MB)"]:::gpu
+        RAW_1080P_CUR["Decoded 1080p NV12 Frames<br/>(44.22 GB raw)"]:::cpu
+        CPU_SCALE_CUR["CPU Software Lanczos Scale<br/>(-vf scale=-2:720)"]:::cpu
+        SCALED_720P_CUR["Scaled 720p NV12 Frames<br/>(19.65 GB raw)"]:::cpu
+        FINAL_OUT_CUR["Compressed Output Packets<br/>(88.5 MB)"]:::ok
+        RAW_1080P_CUR --> CPU_SCALE_CUR --> SCALED_720P_CUR
+    end
+
+    subgraph PCIe ["PCIe Bus (Dual Roundtrip · 64.41 GB)"]
+        H2D_SRC["1. H2D: Compressed Stream (457 MB)"]:::gpu
+        D2H_RAW["2. D2H: Decoded 1080p Frames (44.22 GB)"]:::cpu
+        H2D_SCALED["3. H2D: Scaled 720p Frames (19.65 GB)"]:::cpu
+        D2H_OUT["4. D2H: Compressed Bitstream (88.5 MB)"]:::ok
+    end
+
+    subgraph GPU ["NVIDIA GPU Silicon (VRAM)"]
+        NVDEC_CUR["NVDEC Hardware Decoder<br/>(~57% engine)"]:::gpu
+        NVENC_CUR["NVENC Hardware Encoder<br/>(~81% engine · 24.0 s)"]:::gpu
+    end
+
+    SRC_CUR --> H2D_SRC --> NVDEC_CUR -->|"D2H: Download nv12 to RAM"| D2H_RAW --> RAW_1080P_CUR
+    SCALED_720P_CUR -->|"H2D: Upload to VRAM"| H2D_SCALED --> NVENC_CUR --> D2H_OUT --> FINAL_OUT_CUR
+```
+
+### Path 3 — Zero-Copy VRAM Pipeline (`assets/path3.svg`)
+
+```mermaid
+flowchart LR
+    classDef ram fill:#12141b,stroke:#262933,color:#eceef5
+    classDef pcie fill:#10131a,stroke:#50c9ee,color:#eceef5
+    classDef vram fill:#121e1b,stroke:#34d399,color:#eceef5
+
+    subgraph Host ["Host System RAM (Zero Frame Copies · ~7% CPU · 709 MB RAM)"]
+        SRC_TRUE["Stream Compressed Packets<br/>(457 MB Total)"]:::ram
+        OUT_TRUE["Stream Final Muxed Packets<br/>(88.5 MB Total)"]:::ram
+    end
+
+    subgraph PCIe ["PCIe Bus (Compressed Packets Only · 545.5 MB / -99.1%)"]
+        H2D_TRUE["H2D: Compressed Stream<br/>(457 MB / ~19 MB/s)"]:::pcie
+        D2H_TRUE["D2H: Compressed Stream<br/>(88.5 MB / ~3.7 MB/s)"]:::pcie
+    end
+
+    subgraph GPU ["NVIDIA GPU Silicon (100% VRAM Resident Pipeline)"]
+        NVDEC_TRUE["NVDEC<br/>(Hardware Video Decoder)"]:::vram
+        CUDA_SURF["CUDA Frame Surface in VRAM<br/>(pix_fmt: cuda)"]:::vram
+        SCALE_CUDA["scale_cuda=-2:720:interp_algo=lanczos<br/>(On-chip GPU scale)"]:::vram
+        NVENC_TRUE["NVENC<br/>(Hardware Video Encoder · 23.8 s)"]:::vram
+        NVDEC_TRUE --> CUDA_SURF --> SCALE_CUDA --> NVENC_TRUE
+    end
+
+    SRC_TRUE --> H2D_TRUE --> NVDEC_TRUE
+    NVENC_TRUE --> D2H_TRUE --> OUT_TRUE
+```
+
+### Smart Split & Concat Stitching Workflow (`assets/workflow.svg`)
+
+```mermaid
+flowchart TD
+    classDef stage1 fill:#12141b,stroke:#50c9ee,color:#eceef5
+    classDef stage2 fill:#141c24,stroke:#f59e0b,color:#eceef5
+    classDef stage3 fill:#121e1b,stroke:#34d399,color:#eceef5
+
+    subgraph Phase1 ["Phase 1: Packet Header Inspection (O(1) Memory, Zero Frame Decode)"]
+        DiskFile["Disk: input.mp4"]:::stage1
+        FFPROBE["ffprobe -select_streams v:0 -show_entries packet=pts_time,size,flags -of csv=p=0"]:::stage1
+        PY_STREAM["Python Line-by-Line Iterator"]:::stage1
+        ACCUM["Cumulative Byte Accumulator<br/>Track keyframe timestamps (flags=K)"]:::stage1
+        DiskFile -->|"Demux Headers Only"| FFPROBE -->|"Stream CSV Lines"| PY_STREAM --> ACCUM
+    end
+
+    subgraph Phase2 ["Phase 2: Workload Partitioning & Fast Demux Seeking"]
+        SPLIT_PT["Smart Split Point T (e.g. 116.5s)<br/>Target = Total Bytes / 2"]:::stage2
+        WORKER1_ARGS["Worker 1 Slice: [0.0s -> 116.5s]<br/>Target Bitrate: br1 (50% Data Load)"]:::stage2
+        WORKER2_ARGS["Worker 2 Slice: [116.5s -> EOF]<br/>Target Bitrate: br2<br/>Flag: -avoid_negative_ts make_zero"]:::stage2
+        SPLIT_PT --> WORKER1_ARGS
+        SPLIT_PT --> WORKER2_ARGS
+    end
+
+    subgraph Phase3 ["Phase 3: Concurrent Execution & Stitching"]
+        W1_PROC["Worker 1 FFmpeg Process"]:::stage3
+        W2_PROC["Worker 2 FFmpeg Process"]:::stage3
+        P1_FILE["p1.mp4 (Temp Disk)"]:::stage3
+        P2_FILE["p2.mp4 (Temp Disk)"]:::stage3
+        CONCAT["Concat Remuxer: copy both video halves,<br/>add source audio, -movflags +faststart"]:::stage3
+        FINAL["output.mp4 (moov atom relocated to front)"]:::stage3
+        W1_PROC --> P1_FILE --> CONCAT
+        W2_PROC --> P2_FILE --> CONCAT
+        CONCAT --> FINAL
+    end
+
+    ACCUM --> SPLIT_PT
+    WORKER1_ARGS --> W1_PROC
+    WORKER2_ARGS --> W2_PROC
+```
+

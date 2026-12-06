@@ -1,0 +1,2457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>Video-Compression — In-Browser Compressor &amp; Architecture Explorer</title>
+    <link rel="icon" type="image/svg+xml" href="assets/logo.svg">
+
+    <!-- Social Metadata -->
+    <meta name="title" content="Video-Compression — In-Browser Compressor & Architecture Explorer">
+    <meta name="description" content="Compress videos to exact target sizes locally in your browser using WebCodecs, WebGPU, and FFmpeg WASM, or inspect the zero-copy native architecture.">
+    <meta name="theme-color" content="#0d0e12">
+
+    <!-- Open Graph / Discord / Slack -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://simpnick6703.github.io/Video-Compression/">
+    <meta property="og:title" content="Video-Compression — In-Browser Compressor & Architecture Explorer">
+    <meta property="og:description" content="A standalone pipeline targeting strict platform upload limits locally using Bits-Per-Pixel planning and hardware acceleration.">
+    <meta property="og:image" content="https://simpnick6703.github.io/Video-Compression/assets/social-preview.png">
+    <meta property="og:image:width" content="1280">
+    <meta property="og:image:height" content="640">
+    <meta property="og:image:alt" content="Video-Compression — Shrink Any Video to Your Exact Target Size">
+
+    <!-- Twitter / X -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://simpnick6703.github.io/Video-Compression/">
+    <meta property="twitter:title" content="Video-Compression — In-Browser Compressor & Architecture Explorer">
+    <meta property="twitter:description" content="A standalone pipeline targeting strict platform upload limits locally using Bits-Per-Pixel planning and hardware acceleration.">
+    <meta property="twitter:image" content="https://simpnick6703.github.io/Video-Compression/assets/social-preview.png">
+
+    <link rel="canonical" href="https://simpnick6703.github.io/Video-Compression/">
+
+    <!-- JSON-LD Structured Data -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "SoftwareApplication",
+      "name": "Video-Compression",
+      "applicationCategory": "MultimediaApplication",
+      "operatingSystem": "Windows, Linux, macOS, Web",
+      "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+      "url": "https://simpnick6703.github.io/Video-Compression/",
+      "downloadUrl": "https://github.com/SimpNick6703/Video-Compression/releases",
+      "description": "Standalone pipeline targeting strict Discord upload limits with Bits-Per-Pixel rate control, keyframe splitting, and zero-copy GPU acceleration.",
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "USD"
+      }
+    }
+    </script>
+
+    <!-- Juice v2 Design Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="./src/styles/main.css">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <button type="button" data-nav-target="sec-architecture" class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 256 256" fill="none">
+                        <rect x="5" y="5" width="246" height="246" rx="51" fill="#10131A" stroke="#50C9EE" stroke-width="12"/>
+                        <path d="M44 88L84 128L44 168" stroke="#50C9EE" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M212 88L172 128L212 168" stroke="#34D399" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+                        <path d="M109 98L153 128L109 158V98Z" fill="#ECEEF5"/>
+                    </svg>
+                </span>
+                Video-Compression
+            </button>
+
+            <nav class="header-nav" aria-label="Primary">
+                <div class="nav-tabs" role="tablist" aria-label="Primary">
+                    <button type="button" id="nav-tab-arch" data-target="sec-architecture" class="nav-btn nav-tab tab-active" role="tab" aria-controls="sec-architecture" aria-selected="true" tabindex="0">Architecture</button>
+                    <button type="button" id="nav-tab-pipeline" data-target="sec-pipeline" class="nav-btn nav-tab" role="tab" aria-controls="sec-pipeline" aria-selected="false" tabindex="-1">Pipeline &amp; Engine</button>
+                    <button type="button" id="nav-tab-dataflow" data-target="sec-dataflow" class="nav-btn nav-tab" role="tab" aria-controls="sec-dataflow" aria-selected="false" tabindex="-1">Dataflow &amp; Schematics</button>
+                    <button type="button" id="nav-tab-color" data-target="sec-color" class="nav-btn nav-tab" role="tab" aria-controls="sec-color" aria-selected="false" tabindex="-1">HDR &amp; Color</button>
+                    <button type="button" id="nav-tab-compress" data-target="sec-compress" class="nav-btn nav-tab" role="tab" aria-controls="sec-compress" aria-selected="false" tabindex="-1">Compress</button>
+                    <button type="button" id="nav-tab-calc" data-target="sec-calc" class="nav-btn nav-tab" role="tab" aria-controls="sec-calc" aria-selected="false" tabindex="-1">BPP Calculator</button>
+                    <button type="button" id="nav-tab-hw" data-target="sec-hw" class="nav-btn nav-tab" role="tab" aria-controls="sec-hw" aria-selected="false" tabindex="-1">Hardware</button>
+                </div>
+            </nav>
+
+            <a href="https://github.com/SimpNick6703/Video-Compression" class="nav-repo" target="_blank" rel="noopener noreferrer">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+                    <path d="M9 18c-4.51 2-5-2-7-2"></path>
+                </svg>
+                GitHub
+            </a>
+        </div>
+    </header>
+
+    <main id="main-content" class="app-shell" tabindex="-1">
+        <!-- SECTION 1: IN-BROWSER COMPRESSOR (SECONDARY TAB) -->
+        <section id="sec-compress" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-compress">
+            <div class="workspace-header">
+                <div>
+                    <div class="eyebrow">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        100% Local &middot; Zero Uploads &middot; WebCodecs + WebGPU + FFmpeg WASM
+                    </div>
+                    <h2 id="vc-workspace-title" class="workspace-title"><span>Compress</span> in Browser</h2>
+                    <p class="workspace-sub">Target exact upload limits locally on your device. Hardware acceleration runs via WebCodecs and WebGPU when available, falling back cleanly to FFmpeg WASM.</p>
+                </div>
+
+                <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
+                    Download Native CLI
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="5" y1="12" x2="19" y2="12"></line>
+                        <polyline points="12 5 19 12 12 19"></polyline>
+                    </svg>
+                </a>
+            </div>
+
+                <!-- Browser Cache Status Bar -->
+                <div id="vc-cache-bar" class="cache-bar" aria-live="polite">
+                    <div class="cache-left">
+                        <span class="eyebrow-dot" aria-hidden="true"></span>
+                        <span class="cache-label">Browser Cache</span>
+                        <span class="cache-sep" aria-hidden="true"></span>
+                        <span id="vc-cache-summary" class="cache-status">Checking cached WASM runtimes...</span>
+                        <span id="vc-cache-items" class="cache-items"></span>
+                    </div>
+                    <button type="button" id="vc-clear-cache-btn" class="btn-secondary">
+                        Clear Cache
+                    </button>
+                </div>
+
+                <!-- Two-Column Workspace -->
+                <div class="workspace-grid">
+                    <!-- Left Column: Dropzone + Source + Controls -->
+                    <div class="workspace-main">
+                        <div id="vc-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Select or drop a video file to compress">
+                            <input id="vc-file-input" class="vc-file-input-sr" type="file" accept="video/*,.mp4,.mkv,.mov,.webm,.avi,.m4v">
+                            <div class="dropzone-icon" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="17 8 12 3 7 8"></polyline>
+                                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                                </svg>
+                            </div>
+                            <div class="dropzone-title">Drop a video file here, or click to choose from disk</div>
+                            <div class="dropzone-sub">Probed locally via Mediabunny. No bytes ever leave your machine.</div>
+                            <label for="vc-file-input" class="btn-browse">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                                </svg>
+                                Browse Video File
+                            </label>
+                        </div>
+
+                        <div id="vc-probe-status" class="vc-notice vc-notice-info hidden" aria-live="polite"></div>
+
+                        <!-- Probed Source Card (Hidden until file selected) -->
+                        <div id="vc-source-card" class="controls-card hidden" aria-live="polite">
+                            <div class="route-head pb-3 border-b">
+                                <div>
+                                    <span class="control-label block mb-2">Probed Source</span>
+                                    <h2 id="vc-src-name" class="font-mono font-bold vc-tone-paper text-sm"></h2>
+                                </div>
+                                <span id="vc-src-hdr-badge" class="vc-badge vc-badge-muted">SDR</span>
+                            </div>
+                            <div class="metric-grid metric-grid-3">
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Original Size</div>
+                                    <div id="vc-src-size" class="vc-kv-v vc-tone-accent">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Resolution / FPS</div>
+                                    <div id="vc-src-geom" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Duration</div>
+                                    <div id="vc-src-dur" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Video Codec</div>
+                                    <div id="vc-src-vcodec" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Audio Track</div>
+                                    <div id="vc-src-acodec" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Parser</div>
+                                    <div id="vc-src-parser" class="vc-kv-v">--</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Compression Controls -->
+                        <div id="vc-controls-panel" class="controls-card">
+                            <div class="control-group">
+                                <span class="control-label">1. Target File Size</span>
+                                <div class="preset-grid" role="group" aria-label="Target file size presets">
+                                    <button type="button" class="preset-chip vc-preset-btn" data-target-mb="20" aria-pressed="false">
+                                        <span class="preset-val">20 MB</span>
+                                        <span class="preset-meta">Free / Lvl 1</span>
+                                    </button>
+                                    <button type="button" class="preset-chip vc-preset-btn is-active" data-target-mb="50" aria-pressed="true">
+                                        <span class="preset-val">50 MB</span>
+                                        <span class="preset-meta">Basic Nitro</span>
+                                    </button>
+                                    <button type="button" class="preset-chip vc-preset-btn" data-target-mb="100" aria-pressed="false">
+                                        <span class="preset-val">100 MB</span>
+                                        <span class="preset-meta">Server Lvl 3</span>
+                                    </button>
+                                    <button type="button" class="preset-chip vc-preset-btn" data-target-mb="1024" aria-pressed="false">
+                                        <span class="preset-val">1024 MB</span>
+                                        <span class="preset-meta">1 GB Nitro</span>
+                                    </button>
+                                    <button type="button" class="preset-chip vc-preset-btn" data-target-mb="custom" aria-pressed="false">
+                                        <span class="preset-val">Custom</span>
+                                        <span class="preset-meta">Any MB</span>
+                                    </button>
+                                </div>
+                                <div id="vc-custom-mb-wrap" class="custom-mb-row hidden">
+                                    <label for="vc-custom-mb" class="control-label">Custom Target (MB)</label>
+                                    <input id="vc-custom-mb" type="number" min="1" max="4096" step="1" value="35" class="custom-mb-input">
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <span class="control-label">2. Output Codec</span>
+                                <div class="codec-grid" role="group" aria-label="Output codec selection">
+                                    <button type="button" id="vc-codec-hevc" class="codec-card vc-choice-btn is-active" data-codec="hevc" aria-pressed="true">
+                                        <div class="codec-top">
+                                            <span class="codec-name">HEVC (H.265)</span>
+                                            <span id="vc-codec-hevc-badge" class="vc-badge vc-badge-muted">Probing...</span>
+                                        </div>
+                                        <span class="codec-note">Higher quality per bit; supports 10-bit HDR.</span>
+                                    </button>
+                                    <button type="button" id="vc-codec-h264" class="codec-card vc-choice-btn" data-codec="h264" aria-pressed="false">
+                                        <div class="codec-top">
+                                            <span class="codec-name">H.264 (AVC)</span>
+                                            <span id="vc-codec-h264-badge" class="vc-badge vc-badge-muted">Probing...</span>
+                                        </div>
+                                        <span class="codec-note">Universal playback; always 8-bit SDR.</span>
+                                    </button>
+                                    <button type="button" id="vc-codec-av1" class="codec-card vc-choice-btn" data-codec="av1" aria-pressed="false">
+                                        <div class="codec-top">
+                                            <span class="codec-name">AV1</span>
+                                            <span id="vc-codec-av1-badge" class="vc-badge vc-badge-muted">Probing...</span>
+                                        </div>
+                                        <span class="codec-note">High efficiency on RTX 40 / Arc; rate control varies by GPU.</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div class="control-group">
+                                <span class="control-label">3. Execution Engine</span>
+                                <div class="engine-grid" role="group" aria-label="Execution engine preference">
+                                    <button type="button" id="vc-engine-auto" class="engine-btn vc-choice-btn is-active" data-engine="auto" aria-pressed="true">
+                                        <div class="codec-top">
+                                            <span class="engine-title">Auto (Best Tier)</span>
+                                            <span id="vc-engine-auto-badge" class="vc-badge vc-badge-cyan">Tier 1 &rarr; 2 &rarr; 3</span>
+                                        </div>
+                                        <span class="engine-sub">Prefer WebCodecs HW, then SW, then FFmpeg WASM.</span>
+                                    </button>
+                                    <button type="button" id="vc-engine-wasm" class="engine-btn vc-choice-btn" data-engine="ffmpeg-wasm" aria-pressed="false">
+                                        <div class="codec-top">
+                                            <span class="engine-title">Force FFmpeg WASM</span>
+                                            <span id="vc-engine-wasm-badge" class="vc-badge vc-badge-warn">Tier 3 CPU</span>
+                                        </div>
+                                        <span class="engine-sub">Single-thread libx264/libx265 (~31 MB WASM).</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="vc-within-target-notice" class="vc-notice vc-notice-info hidden" aria-live="polite">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <div>
+                                        <strong>Already within target size:</strong>
+                                        <span id="vc-within-target-text">This file already fits under the selected target.</span>
+                                    </div>
+                                    <label for="vc-encode-anyway" class="vc-inline-check">
+                                        <input id="vc-encode-anyway" type="checkbox">
+                                        <span>Encode anyway</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="action-row">
+                                <button type="button" id="vc-start-btn" class="btn-primary" disabled>
+                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                                    </svg>
+                                    Compress Video
+                                </button>
+                                <span id="vc-action-hint" class="action-hint">Select a video file to begin.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right Column: Route Summary + Compatibility + Live Progress + Result -->
+                    <aside class="workspace-side" aria-label="Execution summary">
+                        <div id="vc-route-banner" class="route-card vc-route-banner tier-1" aria-live="polite">
+                            <div class="route-head">
+                                <h2 class="route-title">Resolved Execution Route</h2>
+                                <span id="vc-route-tier-badge" class="vc-badge vc-badge-cyan">Detecting...</span>
+                            </div>
+                            <p id="vc-route-subtitle" class="route-sub">
+                                Select a video file to inspect planned scaling, bitrate, audio, and HDR pipeline.
+                            </p>
+                            <div class="metric-grid">
+                                <div class="metric-tile">
+                                    <div class="metric-label">Planned Output</div>
+                                    <div id="vc-plan-geom" class="metric-val">--</div>
+                                </div>
+                                <div class="metric-tile">
+                                    <div class="metric-label">Target BPP / Bitrate</div>
+                                    <div id="vc-plan-bpp" class="metric-val">--</div>
+                                </div>
+                                <div class="metric-tile">
+                                    <div class="metric-label">Audio Action</div>
+                                    <div id="vc-plan-audio" class="metric-val">--</div>
+                                </div>
+                                <div class="metric-tile">
+                                    <div class="metric-label">HDR Action</div>
+                                    <div id="vc-plan-hdr" class="metric-val">--</div>
+                                </div>
+                            </div>
+                            <ul id="vc-route-warnings" class="vc-warnings-list hidden" aria-label="Execution warnings"></ul>
+                        </div>
+
+                        <details class="compat-details">
+                            <summary class="compat-summary">
+                                <span>Browser &amp; Hardware Compatibility Notes</span>
+                                <svg class="compat-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="6 9 12 15 18 9"></polyline>
+                                </svg>
+                            </summary>
+                            <div class="compat-body">
+                                <p><strong>HTTPS / Localhost Required:</strong> WebCodecs, WebGPU, Cache Storage, and Disk Streaming require a Secure Context (works automatically on GitHub Pages HTTPS or <span class="font-mono vc-tone-accent">localhost</span>; plain <span class="font-mono">http://LAN-IP</span> disables them unless bridged via HTTPS or SSH tunnel).</p>
+                                <p><strong>Windows Chrome / Edge:</strong> Hardware <span class="font-mono vc-tone-ok">H.264</span> &amp; <span class="font-mono vc-tone-ok">AV1</span> encode run via NVENC/AMF/QSV. H.264 gives the tightest target file-size compliance; MediaFoundation HEVC encode is typically off by default unless <span class="font-mono">PlatformHEVCEncoderSupport</span> is enabled.</p>
+                                <p><strong>Linux Chrome / Edge:</strong> Hardware <span class="font-mono vc-tone-accent">VideoEncoder</span> requires VA-API plus <span class="font-mono">--enable-features=AcceleratedVideoEncoder</span>; otherwise Tier 2 WebCodecs software H.264 runs automatically.</p>
+                                <p><strong>Firefox:</strong> Uses Tier 2 WebCodecs software H.264 or Tier 3 cached FFmpeg WASM for HEVC.</p>
+                            </div>
+                        </details>
+
+                        <!-- Live Progress Panel (Hidden until encode runs) -->
+                        <div id="vc-progress-panel" class="route-card hidden" aria-live="polite">
+                            <div class="route-head mb-3">
+                                <div class="flex items-center gap-2">
+                                    <span id="vc-progress-stage" class="vc-badge vc-badge-cyan">Probing</span>
+                                    <span id="vc-progress-pct" class="font-mono font-bold text-sm">0%</span>
+                                </div>
+                                <button type="button" id="vc-cancel-btn" class="vc-btn vc-btn-danger vc-btn-sm">
+                                    Cancel
+                                </button>
+                            </div>
+                            <div class="vc-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="vc-progress-bar">
+                                <div id="vc-progress-fill" class="vc-progress-fill"></div>
+                            </div>
+                            <div class="metric-grid metric-grid-3 mt-3">
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Speed</div>
+                                    <div id="vc-progress-fps" class="vc-kv-v">-- fps</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Elapsed</div>
+                                    <div id="vc-progress-elapsed" class="vc-kv-v">0.0s</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">ETA</div>
+                                    <div id="vc-progress-eta" class="vc-kv-v">--</div>
+                                </div>
+                            </div>
+                            <p id="vc-progress-msg" class="text-xs font-mono vc-tone-muted mt-3"></p>
+                        </div>
+
+                        <!-- Compression Error Panel -->
+                        <div id="vc-error-panel" class="vc-notice vc-notice-error hidden" aria-live="assertive"></div>
+
+                        <!-- Completion & Comparison Card (Hidden until encode finishes) -->
+                        <div id="vc-result-panel" class="route-card hidden space-y-4" aria-live="polite">
+                            <div class="route-head pb-3 border-b">
+                                <div>
+                                    <span class="control-label block mb-2">Compression Complete</span>
+                                    <h3 id="vc-result-filename" class="font-mono font-bold text-sm"></h3>
+                                </div>
+                                <span id="vc-result-compliance" class="vc-badge vc-badge-ok">Target Met</span>
+                            </div>
+
+                            <div class="metric-grid metric-grid-3">
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Original</div>
+                                    <div id="vc-res-orig" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Compressed</div>
+                                    <div id="vc-res-comp" class="vc-kv-v vc-tone-accent">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Space Saved</div>
+                                    <div id="vc-res-saved" class="vc-kv-v vc-tone-ok">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Avg Throughput</div>
+                                    <div id="vc-res-fps" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Elapsed Time</div>
+                                    <div id="vc-res-time" class="vc-kv-v">--</div>
+                                </div>
+                                <div class="vc-kv">
+                                    <div class="vc-kv-k">Tier / Codec / HDR</div>
+                                    <div id="vc-res-tier" class="vc-kv-v">--</div>
+                                </div>
+                            </div>
+
+                            <div id="vc-overshoot-banner" class="vc-notice vc-notice-warn hidden">
+                                <div class="flex flex-wrap items-center justify-between gap-3">
+                                    <span id="vc-overshoot-text">Output exceeded target due to VBR rate variance.</span>
+                                    <button type="button" id="vc-retry-tighter-btn" class="vc-btn vc-btn-secondary vc-btn-sm">
+                                        Retry tighter (0.80x / CBR)
+                                    </button>
+                                </div>
+                            </div>
+
+                            <video id="vc-result-preview" class="vc-video-preview hidden" controls playsinline></video>
+
+                            <div class="flex flex-wrap items-center justify-between gap-3">
+                                <span id="vc-saved-status" class="text-xs font-mono vc-tone-muted"></span>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button" id="vc-compare-btn" class="vc-btn vc-btn-secondary hidden">
+                                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+                                            <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                                            <line x1="12" y1="3" x2="12" y2="21"></line>
+                                            <polyline points="8 10 6 12 8 14"></polyline>
+                                            <polyline points="16 10 18 12 16 14"></polyline>
+                                        </svg>
+                                        <span>Compare</span>
+                                    </button>
+                                    <a id="vc-download-btn" class="vc-btn-primary hidden" download>
+                                        Download Compressed MP4
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
+                    </aside>
+                </div>
+
+                <!-- 5-Step In-Browser Flow Strip (Juice 1:1) -->
+                <section class="flow-section" aria-label="In-Browser Flow">
+                    <div class="flow-head">
+                        <h2 class="flow-title">In-Browser Flow</h2>
+                        <button type="button" data-nav-target="sec-architecture" class="flow-link">
+                            View Architecture
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12"></line>
+                                <polyline points="12 5 19 12 12 19"></polyline>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <ol class="flow-strip">
+                        <li class="flow-node">
+                            <span class="flow-step">01</span>
+                            <span class="flow-step-name">Drop Video</span>
+                            <span class="flow-step-sub">Local File handle; zero upload.</span>
+                        </li>
+                        <li class="flow-node">
+                            <span class="flow-step">02</span>
+                            <span class="flow-step-name">Probe Locally</span>
+                            <span class="flow-step-sub">Mediabunny reads duration, fps, audio, HDR.</span>
+                        </li>
+                        <li class="flow-node">
+                            <span class="flow-step">03</span>
+                            <span class="flow-step-name">BPP &amp; Route Plan</span>
+                            <span class="flow-step-sub">Finds resolution &amp; bitrate above 0.04 BPP.</span>
+                        </li>
+                        <li class="flow-node">
+                            <span class="flow-step">04</span>
+                            <span class="flow-step-name">WebGPU / WebCodecs or WASM</span>
+                            <span class="flow-step-sub">Single-worker GPU or cached CPU fallback.</span>
+                        </li>
+                        <li class="flow-node">
+                            <span class="flow-step">05</span>
+                            <span class="flow-step-name">MP4 Download &amp; Compare</span>
+                            <span class="flow-step-sub">Split-view preview and compliance check.</span>
+                        </li>
+                    </ol>
+                </section>
+
+                <!-- Real-Time Split Video Comparison Dialog -->
+                <dialog id="vc-compare-dialog" class="vc-dialog vc-compare-dialog" closedby="any" aria-labelledby="vc-compare-title">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <span class="control-label block mb-2">Real-Time Split Fidelity</span>
+                            <h2 id="vc-compare-title" class="text-base font-bold vc-tone-paper">
+                                Original vs Compressed
+                            </h2>
+                        </div>
+                        <button type="button" id="vc-compare-close" class="vc-btn vc-btn-sm" autofocus>
+                            Close
+                        </button>
+                    </div>
+
+                    <div id="vc-compare-stage" class="vc-compare-stage">
+                        <video id="vc-compare-orig" class="vc-compare-video" muted playsinline preload="auto"></video>
+                        <div id="vc-compare-label-orig" class="vc-compare-label vc-compare-label-left">ORIGINAL</div>
+
+                        <div id="vc-compare-comp-pane" class="vc-compare-comp-pane">
+                            <video id="vc-compare-comp" class="vc-compare-video" muted playsinline preload="auto"></video>
+                            <div id="vc-compare-label-comp" class="vc-compare-label vc-compare-label-right">COMPRESSED</div>
+                        </div>
+
+                        <input
+                            type="range"
+                            id="vc-compare-split"
+                            class="vc-compare-split-input"
+                            min="0"
+                            max="100"
+                            step="0.2"
+                            value="50"
+                            aria-label="Split comparison position"
+                            aria-valuetext="50% Original / 50% Compressed"
+                        />
+
+                        <div class="vc-compare-divider" aria-hidden="true">
+                            <div class="vc-compare-handle">
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                                    <polyline points="9 18 3 12 9 6"></polyline>
+                                    <polyline points="15 6 21 12 15 18"></polyline>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="vc-compare-controls">
+                        <button type="button" id="vc-compare-play" class="vc-btn vc-btn-primary vc-btn-sm">
+                            Play
+                        </button>
+                        <div class="vc-compare-seek-wrap">
+                            <label for="vc-compare-seek" class="visually-hidden">Playback position</label>
+                            <input
+                                type="range"
+                                id="vc-compare-seek"
+                                class="vc-range-slider"
+                                min="0"
+                                max="1"
+                                step="0.01"
+                                value="0"
+                                aria-label="Playback position"
+                            />
+                        </div>
+                        <span id="vc-compare-time" class="text-xs font-mono vc-tone-muted tabular-nums shrink-0">0:00.0 / 0:00.0</span>
+                        <button type="button" id="vc-compare-audio" class="vc-btn vc-btn-sm">
+                            Audio: Muted
+                        </button>
+                    </div>
+
+                    <div id="vc-compare-stats" class="vc-compare-stats"></div>
+                </dialog>
+
+                <!-- WASM Download / Cache Consent Dialog -->
+                <dialog id="vc-consent-dialog" class="vc-dialog" aria-labelledby="vc-consent-title">
+                    <h2 id="vc-consent-title" class="text-base font-bold vc-tone-paper mb-2">
+                        Confirm Local Runtime Execution
+                    </h2>
+                    <p id="vc-consent-summary" class="text-sm vc-tone-muted mb-4"></p>
+                    <div id="vc-consent-artifacts" class="space-y-3 mb-4"></div>
+                    <div id="vc-consent-ram-warn" class="vc-notice vc-notice-warn mb-4 hidden">
+                        <strong>CPU-Only Execution Notice:</strong>
+                        Tier 3 FFmpeg WASM runs single-threaded on the CPU and buffers data inside browser memory (~1.5 GB safe RAM limit). Keep this tab active while encoding.
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" id="vc-consent-cancel" class="vc-btn">Cancel</button>
+                        <button type="button" id="vc-consent-confirm" class="vc-btn-primary">Continue &amp; Encode</button>
+                    </div>
+                </dialog>
+            </section>
+
+            <!-- SECTION 2: ARCHITECTURE HERO + TIER CARDS + DEEP DIVE (DEFAULT LANDING) -->
+            <section id="sec-architecture" class="content-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-arch">
+                <!-- Vibrant Dark Hero + Immediate Compact Demo Video -->
+                <div class="hero">
+                    <div class="hero-bars-band" id="heroBars" aria-hidden="true"></div>
+                    <div class="hero-glow hero-glow-left" aria-hidden="true"></div>
+                    <div class="hero-glow hero-glow-right" aria-hidden="true"></div>
+
+                    <div class="hero-inner">
+                        <p class="hero-eyebrow">Zero-Config Architecture &middot; Local Browser &amp; Native CLI</p>
+                        <h1 id="arch-title" class="hero-title">Targeted Compression</h1>
+                        <p class="hero-subtitle">A standalone pipeline targeting strict Discord upload limits. It intelligently probes streams, calculates optimal Bits-Per-Pixel, splits native GPU jobs across workers, and keeps all processing local.</p>
+
+                        <div class="hero-actions">
+                            <button type="button" data-nav-target="sec-compress" class="btn-primary">
+                                Compress in Browser
+                                <svg width="14" height="14" class="arrow-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="7" y1="17" x2="17" y2="7"></line>
+                                    <polyline points="7 7 17 7 17 17"></polyline>
+                                </svg>
+                            </button>
+                            <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="btn-cli-link" target="_blank" rel="noopener noreferrer">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                    <polyline points="7 10 12 15 17 10"></polyline>
+                                    <line x1="12" y1="15" x2="12" y2="3"></line>
+                                </svg>
+                                Download Native CLI
+                            </a>
+                        </div>
+
+                        <div class="cli-usage" aria-label="Native CLI quick usage">
+                            <span class="prompt">$</span>
+                            <code>./20mb-hevc-win64-v1.3.1.exe input.mp4</code>
+                        </div>
+
+                        <div class="demo-wrap">
+                            <div class="demo-frame">
+                                <video width="740" height="416" controls muted playsinline preload="metadata">
+                                    <source src="https://github.com/user-attachments/assets/a13a3912-dce2-41c3-8945-a1f4f946e578" type="video/mp4">
+                                    <track kind="captions" srclang="en" label="English" src="assets/captions.vtt" default>
+                                    Your browser does not support the video tag.
+                                </video>
+                            </div>
+                            <p class="demo-caption">Drag &amp; Drop Native CLI Demonstration</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Discord Upload Limit Tier Cards -->
+                <div class="upload-section" id="upload-limits">
+                    <div class="upload-glow" aria-hidden="true"></div>
+                    <div class="section-head">
+                        <p class="hero-eyebrow">Built for Discord&rsquo;s Upload Limits</p>
+                        <h2 class="section-title">Compression for Every Tier</h2>
+                        <p class="section-lead">Preset targets calibrated to Discord&rsquo;s 20 MB, 50 MB, 100 MB, and 1 GB (1024 MB) upload caps across free and Nitro tiers.</p>
+                    </div>
+
+                    <div class="tier-grid">
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--cyan">20 MB</div>
+                            <div class="tier-label">Free Tier &amp; Server Lvl 1</div>
+                            <p class="tier-note">Discord Free-Tier users, DMs, Group DMs, and Server Level 1 Boosts.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--emerald">50 MB</div>
+                            <div class="tier-label">Server Lvl 2 &amp; Basic Nitro</div>
+                            <p class="tier-note">Optimized for Discord Server Level 2 Boosts and Basic Nitro users.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--amber">100 MB</div>
+                            <div class="tier-label">Server Lvl 3 Boosts</div>
+                            <p class="tier-note">Maximized for Discord Server Level 3 Boost upload limits.</p>
+                        </article>
+
+                        <article class="tier-card">
+                            <div class="tier-figure tier-figure--teal">1024 MB</div>
+                            <div class="tier-label">$10 Nitro Users</div>
+                            <p class="tier-note">Designed for the 1 GB (1024 MB) upload cap on full Nitro accounts.</p>
+                        </article>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 3: PIPELINE & ENGINE -->
+            <section id="sec-pipeline" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-pipeline">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Native CLI Execution &amp; Decision Paths
+                        </div>
+                        <h2 id="pipeline-title" class="workspace-title"><span>Pipeline</span> &amp; Engine</h2>
+                        <p class="workspace-sub">Five-stage Python + FFmpeg pipeline, dual-worker hardware bitrate control, and codec/path decisions across GPU and CPU encoders.</p>
+                    </div>
+
+                    <a href="https://github.com/SimpNick6703/Video-Compression/releases" class="cli-link" target="_blank" rel="noopener noreferrer">
+                        Download Native CLI
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                            <polyline points="12 5 19 12 12 19"></polyline>
+                        </svg>
+                    </a>
+                </div>
+                    <!-- 5-Step Native CLI Execution Pipeline (Juice v2 Dotted Schematic Panel) -->
+                    <div class="pipeline-panel">
+                        <div class="console-bracket">
+                            <div class="console-box">
+                                <div class="console-header">
+                                    <span class="console-title">Native CLI Pipeline</span>
+                                    <span class="console-status"><span class="console-count">5 Stages</span> &middot; Dual GPU Split</span>
+                                </div>
+                                <div class="pipeline-progress-track" aria-hidden="true">
+                                    <div class="pipeline-progress-fill"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <ol class="stage-row">
+                            <li class="stage-card is-complete">
+                                <div class="stage-title">
+                                    <span>1. Input</span>
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+                                        <polyline points="22 4 12 14.01 9 11.01"></polyline>
+                                    </svg>
+                                </div>
+                                <p class="stage-desc">Drag &amp; drop a video onto a preset executable, or right-click on Windows with the installer.</p>
+                            </li>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>2. Probe</span></div>
+                                <p class="stage-desc"><span class="df-code">ffprobe</span> extracts duration, resolution, fps, audio, and HDR tags. Stops early if under target.</p>
+                            </li>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>3. Smart Split</span></div>
+                                <p class="stage-desc">With a GPU encoder, splits at the keyframe nearest half of its bytes. CPU encodes stay unsplit.</p>
+                            </li>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>4. Dual Encode</span></div>
+                                <p class="stage-desc">Two concurrent FFmpeg instances process chunks in parallel.</p>
+                            </li>
+
+                            <li class="stage-card">
+                                <div class="stage-title"><span>5. Stitch</span></div>
+                                <p class="stage-desc">Joins halves and adds audio with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline">+faststart</a>.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <!-- Engine Overview + Parallel vs Serial Chart -->
+                    <div id="sec-engine" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">Execution Engine</p>
+                            <h3 class="df-title">Parallel Processing Engine</h3>
+                            <p class="df-lead">By dividing the video at a calculated keyframe and utilizing Python threading to run multiple FFmpeg subprocesses simultaneously, the native tool significantly reduces encoding times on hardware encoders. CPU encoders run as one process.</p>
+                        </div>
+
+                        <div class="arch-engine-grid">
+                            <div class="arch-engine-cards">
+                                <article class="engine-card">
+                                    <div class="mono-tag">01 AGGREGATION</div>
+                                    <h4 class="card-title">Progress Aggregation</h4>
+                                    <p class="card-copy">A thread-safe <span class="df-code">ProgressTracker</span> class parses stderr from both FFmpeg instances, merging ETA and speed metrics into a unified console output.</p>
+                                </article>
+                                <article class="engine-card">
+                                    <div class="mono-tag">02 CONCURRENT</div>
+                                    <h4 class="card-title">Parallel Split Encoding</h4>
+                                    <p class="card-copy">Hardware encoders execute a dual-worker parallel split pipeline with on-chip rate control, plus lookahead or pre-analysis on NVENC, AMF, and QSV.</p>
+                                </article>
+                                <article class="engine-card">
+                                    <div class="mono-tag">03 CONCATENATION</div>
+                                    <h4 class="card-title">Safe Concatenation</h4>
+                                    <p class="card-copy">Chunks are stitched using FFmpeg&rsquo;s <span class="df-code">concat</span> demuxer with <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline font-mono">+faststart</a>, relocating the moov atom to the front for progressive streaming without re-encoding.</p>
+                                </article>
+                            </div>
+
+                            <div class="chart-card">
+                                <h4 class="df-card-title mb-3">Parallel vs Serial Efficiency</h4>
+                                <div class="chart-container">
+                                    <canvas id="encodeChart" aria-label="Horizontal stacked bar chart comparing Serial and Parallel encoding time"></canvas>
+                                </div>
+                                <p class="df-sub mt-3">Abstract relative duration showing multithreaded split efficiency.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Which Path Each Input Takes (Interactive Decision State Machine) -->
+                    <div id="sec-engine-paths" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">Decision state machine</p>
+                                <h3 class="df-title">What runs for your video</h3>
+                                <p class="df-lead">Your input codec chooses where decoding runs; color range, output codec, and GPU availability select the execution path. Click any preset button or click any card below to trace its route.</p>
+                            </div>
+
+                            <div class="sm-scenario-controls" role="group" aria-label="Pipeline scenario selector">
+                                <button type="button" class="sm-btn sm-btn-active" data-sm-trigger="sdr-gpu" aria-pressed="true">SDR + GPU</button>
+                                <button type="button" class="sm-btn" data-sm-trigger="hdr-hevc-gpu" aria-pressed="false">HDR + HEVC + GPU</button>
+                                <button type="button" class="sm-btn" data-sm-trigger="hdr-h264-gpu" aria-pressed="false">HDR + H.264 + GPU</button>
+                                <button type="button" class="sm-btn" data-sm-trigger="cpu-fallback" aria-pressed="false">No GPU (CPU)</button>
+                            </div>
+                        </div>
+
+                        <div class="df-card sm-explorer">
+                            <!-- Stage 1: Decode Codec Gate -->
+                            <div class="sm-decode-section">
+                                <div class="sm-section-bar">
+                                    <span class="sm-stage-tag">1 &middot; Input Codec Decode Gate</span>
+                                    <span id="sm-decode-readout" class="sm-decode-note">HW decode in VRAM stays active unless input uses 10-bit H.264, 4:2:2, VP9, MPEG-4, or VA-API HDR-to-SDR.</span>
+                                </div>
+                                <div class="sm-decode-grid" role="group" aria-label="Input codec decode paths">
+                                    <button type="button" class="sm-decode-card is-selected" data-sm-decode="hw" aria-pressed="true">
+                                        <span class="sm-card-head">
+                                            <span class="sm-pill vc-tone-ok">GPU Decode (VRAM)</span>
+                                            <span class="sm-sub-tag">Zero host copy</span>
+                                        </span>
+                                        <span class="sm-codec-list">H.264 8-bit 4:2:0 &middot; HEVC 8/10-bit 4:2:0 &middot; AV1 (RTX 30+, RX 6000+, Intel 11th+, M3+)</span>
+                                    </button>
+                                    <button type="button" class="sm-decode-card" data-sm-decode="cpu" aria-pressed="false">
+                                        <span class="sm-card-head">
+                                            <span class="sm-pill vc-tone-warn">CPU Decode &rarr; Upload</span>
+                                            <span class="sm-sub-tag">Host fallback</span>
+                                        </span>
+                                        <span class="sm-codec-list">10-bit or 4:2:2 H.264 &middot; HEVC 4:2:2 (Mac varies) &middot; VP9 &middot; MPEG-4 &middot; VA-API HDR&rarr;SDR</span>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Stage 2-4: Connected Interactive State Machine -->
+                            <div class="sm-flow-grid">
+                                <!-- Column 1: Guard Condition / Scenario -->
+                                <div class="sm-col">
+                                    <div class="sm-col-title">2 &middot; Color &amp; Codec Guard</div>
+                                    <div class="sm-col-stack">
+                                        <button type="button" class="sm-node is-active" data-sm-route="sdr-gpu" aria-pressed="true">
+                                            <span class="sm-node-title">SDR (8/10-bit) + GPU</span>
+                                            <span class="sm-node-sub">Output: HEVC or H.264</span>
+                                        </button>
+                                        <button type="button" class="sm-node" data-sm-route="hdr-hevc-gpu" aria-pressed="false">
+                                            <span class="sm-node-title">HDR (PQ / HLG) + GPU + HEVC</span>
+                                            <span class="sm-node-sub">Hardware encoder keeps HDR</span>
+                                        </button>
+                                        <button type="button" class="sm-node" data-sm-route="hdr-h264-gpu" aria-pressed="false">
+                                            <span class="sm-node-title">HDR (PQ / HLG) + GPU + H.264</span>
+                                            <span class="sm-node-sub">H.264 forces SDR compatibility</span>
+                                        </button>
+                                        <button type="button" class="sm-node" data-sm-route="cpu-fallback" aria-pressed="false">
+                                            <span class="sm-node-title">No GPU Encoder</span>
+                                            <span class="sm-node-sub">Software libx265 / libx264</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="sm-connector" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                </div>
+
+                                <!-- Column 2: Filter, Scale & Split State -->
+                                <div class="sm-col">
+                                    <div class="sm-col-title">3 &middot; Scale, Tone-Map &amp; Split</div>
+                                    <div class="sm-col-stack">
+                                        <button type="button" class="sm-node sm-node-stage is-active" data-sm-stage="gpu-direct" aria-pressed="true">
+                                            <span class="sm-node-title vc-tone-ok">GPU Scale + Zero Tone-Map</span>
+                                            <span class="sm-node-sub"><span class="df-code">scale_cuda / vaapi / vpp_*</span> &rarr; 2-part GPU parallel split</span>
+                                        </button>
+                                        <button type="button" class="sm-node sm-node-stage" data-sm-stage="gpu-hdr-sdr" aria-pressed="false">
+                                            <span class="sm-node-title vc-tone-warn">CPU Scale + Hable Tone-Map</span>
+                                            <span class="sm-node-sub"><span class="df-code">zscale + tonemap=hable</span> &rarr; 2-part GPU H.264 split</span>
+                                        </button>
+                                        <button type="button" class="sm-node sm-node-stage" data-sm-stage="cpu-serial" aria-pressed="false">
+                                            <span class="sm-node-title vc-tone-danger">CPU Scale (+ CPU Tone-Map if HDR)</span>
+                                            <span class="sm-node-sub">Contiguous 1-part CPU encode</span>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="sm-connector" aria-hidden="true">
+                                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                                </div>
+
+                                <!-- Column 3: Terminal Output State -->
+                                <div class="sm-col">
+                                    <div class="sm-col-title">4 &middot; Output Format</div>
+                                    <div class="sm-col-stack">
+                                        <button type="button" class="sm-node sm-node-out is-active" data-sm-output="sdr" aria-pressed="true">
+                                            <span class="sm-node-title vc-tone-accent">SDR 8-bit MP4</span>
+                                            <span class="sm-node-sub">Universal playback (+faststart). Unscaled NVENC HEVC &amp; Windows x265 keep SDR 10-bit.</span>
+                                        </button>
+                                        <button type="button" class="sm-node sm-node-out" data-sm-output="hdr" aria-pressed="false">
+                                            <span class="sm-node-title vc-tone-ok">HDR 8-bit or 10-bit MP4</span>
+                                            <span class="sm-node-sub">Preserves PQ / HLG metadata. Only reachable via HEVC on a GPU encoder.</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Active Trace Bar -->
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Active Route</span>
+                                <span id="sm-trace-summary" class="sm-trace-text">SDR (8/10-bit) + GPU &rarr; GPU/CPU Decode &rarr; GPU Scale (if needed) &rarr; No Tone-Map &rarr; 2-Part Parallel GPU Split &rarr; SDR MP4.</span>
+                            </div>
+                        </div>
+
+                        <p class="df-callout mt-4">
+                            <strong>The rule to remember:</strong>
+                            HDR survives only as HEVC from a GPU encoder. Every other HDR path is converted to SDR on the CPU, even when a GPU does the encoding. <a href="#sec-color-decisions" class="vc-link-inline">See why</a>.
+                        </p>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>State-machine flowchart diagram (SVG render)</summary>
+                            <div class="df-details-body">
+                                <div class="mermaid-diagram-wrapper">
+                                    <div class="diagram-viewport">
+                                        <img src="assets/decision-state-machine.svg" width="1200" height="560" loading="lazy" alt="Pipeline & Engine Decision State Machine Flowchart">
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Full lookup tables (decode support &amp; all 16 path combinations)</summary>
+                            <div class="df-details-body space-y-4">
+                                <div class="df-card overflow-hidden">
+                                    <div class="df-card-head">
+                                        <span class="df-card-title">1. Where the input is decoded</span>
+                                        <span class="df-sub">Needs a GPU that supports the format</span>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="df-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Input video</th>
+                                                    <th scope="col">NVIDIA<span class="df-sub block">Tested on RTX 4060</span></th>
+                                                    <th scope="col">AMD and Intel<span class="df-sub block">Tested on UHD 630, Linux</span></th>
+                                                    <th scope="col">Apple<span class="df-sub block">Not tested</span></th>
+                                                    <th scope="col">No GPU</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <th scope="row">H.264<span class="df-sub block">8-bit 4:2:0</span></th>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row">H.264<span class="df-sub block">10-bit or 4:2:2</span></th>
+                                                    <td class="vc-tone-warn">CPU<span class="df-sub block">On most GPUs</span></td>
+                                                    <td class="vc-tone-warn">CPU<span class="df-sub block">On most GPUs</span></td>
+                                                    <td class="vc-tone-warn">CPU<span class="df-sub block">On most Macs</span></td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row">HEVC<span class="df-sub block">8-bit or 10-bit 4:2:0</span></th>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row">HEVC<span class="df-sub block">4:2:2</span></th>
+                                                    <td class="vc-tone-warn">CPU<span class="df-sub block">On most GPUs</span></td>
+                                                    <td class="vc-tone-warn">CPU<span class="df-sub block">On most GPUs</span></td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">Depends on the Mac</span></td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row">AV1<span class="df-sub block">8-bit or 10-bit</span></th>
+                                                    <td class="vc-tone-ok">GPU<span class="df-sub block">RTX 30 or newer, else CPU</span></td>
+                                                    <td class="vc-tone-ok">GPU<span class="df-sub block">RX 6000 or 11th Gen+, else CPU</span></td>
+                                                    <td class="vc-tone-ok">GPU<span class="df-sub block">M3 or newer, else CPU</span></td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row">VP9, MPEG-4<span class="df-sub block">Any depth</span></th>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                <div class="df-card overflow-hidden">
+                                    <div class="df-card-head">
+                                        <span class="df-card-title">2. What happens after that</span>
+                                        <span class="df-sub">Scaling only runs when the target size needs it</span>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="df-table">
+                                            <thead>
+                                                <tr>
+                                                    <th scope="col">Input</th>
+                                                    <th scope="col">Output</th>
+                                                    <th scope="col">GPU encoder</th>
+                                                    <th scope="col">Decode</th>
+                                                    <th scope="col">Scale</th>
+                                                    <th scope="col">HDR to SDR</th>
+                                                    <th scope="col">Encode</th>
+                                                    <th scope="col">Result</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr>
+                                                    <th scope="row" rowspan="4">SDR 8-bit<span class="df-sub block">Any input codec</span></th>
+                                                    <td rowspan="2">HEVC</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td rowspan="2">H.264</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row" rowspan="4">SDR 10-bit<span class="df-sub block">Any input codec</span></th>
+                                                    <td rowspan="2">HEVC</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td>SDR 8-bit<span class="df-sub block">10-bit on NVENC if unscaled</span></td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td>SDR 10-bit on Windows<span class="df-sub block">8-bit on Linux and macOS</span></td>
+                                                </tr>
+                                                <tr>
+                                                    <td rowspan="2">H.264</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td>SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row" rowspan="4">HDR 8-bit<span class="df-sub block">HDR10 or HLG</span></th>
+                                                    <td rowspan="2">HEVC</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td class="vc-tone-ok">HDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td rowspan="2">H.264</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">Always CPU on VA-API</span></td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <th scope="row" rowspan="4">HDR 10-bit<span class="df-sub block">HDR10 or HLG</span></th>
+                                                    <td rowspan="2">HEVC</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">See table above</span></td>
+                                                    <td class="vc-tone-ok">GPU</td>
+                                                    <td class="vc-tone-muted">None</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td class="vc-tone-ok">HDR 10-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td rowspan="2">H.264</td>
+                                                    <td class="vc-tone-ok">Yes</td>
+                                                    <td class="vc-tone-accent">GPU or CPU<span class="df-sub block">Always CPU on VA-API</span></td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-ok">GPU, 2 parts</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                                <tr>
+                                                    <td class="vc-tone-warn">No</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU</td>
+                                                    <td class="vc-tone-warn">CPU, 1 part</td>
+                                                    <td class="vc-tone-warn">SDR 8-bit</td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Exceptions and how this was tested</summary>
+                            <div class="df-details-body space-y-3">
+                                <p><strong>Pipeline names:</strong> when decoding, scaling and encoding all run on the GPU the app calls it <span class="df-code">zero-copy</span>. CPU decoding followed by GPU work is <span class="df-code">upload</span>. On NVENC without scaling, the app can show <span class="df-code">zero-copy</span> although the CPU decoded.</p>
+                                <p><strong>Failed GPU pipeline:</strong> the app retries once with <span class="df-code">legacy</span>, which scales on the CPU except on NVENC. It does not switch to a CPU encoder, and HDR to SDR has no retry.</p>
+                                <p><strong>Very wide videos:</strong> an encode that stays wider than the GPU encoder supports fails. For most H.264 encoders that is 4,096 pixels, and some older GPUs have a similar limit for HEVC.</p>
+                                <p><strong>10-bit SDR:</strong> NVENC keeps 10-bit only for unscaled 4:2:0 HEVC, and VideoToolbox follows the decoded frames. The bundled x265 is 10-bit capable only on Windows.</p>
+                                <p><strong>4:2:2 color:</strong> output is 4:2:0, except HEVC on the CPU encoder, which keeps SDR sources in 4:2:2.</p>
+                                <p><strong>HDR detection:</strong> only the PQ and HLG transfer tags count. Untagged HDR and Dolby Vision profile 5 are treated as SDR.</p>
+                                <p><strong>Tested:</strong> 464 real encodes with the bundled FFmpeg n9.1 across 29 inputs (H.264, HEVC, AV1, VP9, MPEG-4 in SDR, HDR10, HLG), both output codecs, scaled and unscaled, on NVENC (RTX 4060, Windows), VA-API (Intel UHD 630, Linux), and both CPU encoders.</p>
+                            </div>
+                        </details>
+                    </div>
+            </section>
+
+            <!-- SECTION 4: DATAFLOW & SCHEMATICS -->
+            <section id="sec-dataflow" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-dataflow">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Reference Measurements &middot; NVIDIA GPU &middot; 1080p60 to &lt; 100 MB
+                        </div>
+                        <h2 id="dataflow-title" class="workspace-title"><span>Dataflow</span> &amp; Schematics</h2>
+                        <p class="workspace-sub">How packets and frames move between storage, RAM, PCIe, and VRAM, and why GPU scaling matters. HDR to SDR still crosses the CPU; see <a href="#sec-color-tonemap" class="vc-link-inline">HDR &amp; Color</a>.</p>
+                    </div>
+                </div>
+
+                    <nav id="df-subnav" class="df-subnav" aria-label="Dataflow sections">
+                        <ol class="df-subnav-list">
+                            <li><a href="#sec-assumptions" class="df-subnav-link"><span class="df-subnav-num">1</span>At a glance</a></li>
+                            <li><a href="#sec-topology-rack" class="df-subnav-link"><span class="df-subnav-num">2</span>Mode explorer</a></li>
+                            <li><a href="#sec-physical-schematics" class="df-subnav-link"><span class="df-subnav-num">3</span>Pipeline diagrams</a></li>
+                            <li><a href="#sec-comparison-matrix" class="df-subnav-link"><span class="df-subnav-num">4</span>Benchmarks</a></li>
+                            <li><a href="#sec-smart-split" class="df-subnav-link"><span class="df-subnav-num">5</span>Split &amp; stitch</a></li>
+                            <li><a href="#sec-df-references" class="df-subnav-link"><span class="df-subnav-num">6</span>References</a></li>
+                        </ol>
+                    </nav>
+
+                    <div id="sec-assumptions" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">1 &middot; At a glance</p>
+                            <h4 class="df-title">What changes when frames stay on the GPU</h4>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="df-stat tone-ok">
+                                <div class="df-label">PCIe traffic when downscaling</div>
+                                <div class="df-stat-value vc-tone-ok">64.4 GB &rarr; 0.55 GB</div>
+                                <div class="df-sub">99.1% less data crossing the bus</div>
+                            </div>
+                            <div class="df-stat">
+                                <div class="df-label">Host CPU load</div>
+                                <div class="df-stat-value vc-tone-accent">~52% &rarr; ~7%</div>
+                                <div class="df-sub">Scaling moves from CPU cores to the GPU</div>
+                            </div>
+                            <div class="df-stat">
+                                <div class="df-label">Where frames live</div>
+                                <div class="df-stat-value">Never leave VRAM</div>
+                                <div class="df-sub">Decode, scale and encode all run on the GPU</div>
+                            </div>
+                        </div>
+
+                        <div class="df-card mt-4">
+                            <div class="df-card-head">
+                                <span class="df-card-title">Test clip used for every number in this tab</span>
+                                <span class="df-chip vc-chip-accent">Reference baseline</span>
+                            </div>
+                            <dl class="grid grid-cols-2 lg:grid-cols-4 gap-4 p-5">
+                                <div>
+                                    <dt class="df-label">Source</dt>
+                                    <dd class="df-value">1920&times;1080 @ 60 fps</dd>
+                                    <dd class="df-sub">H.264 High, progressive</dd>
+                                </div>
+                                <div>
+                                    <dt class="df-label">Duration</dt>
+                                    <dd class="df-value">236.95 s</dd>
+                                    <dd class="df-sub">14,216 frames (03:56.95)</dd>
+                                </div>
+                                <div>
+                                    <dt class="df-label">Input size</dt>
+                                    <dd class="df-value vc-tone-accent">457.00 MB</dd>
+                                    <dd class="df-sub">16,178 kbps compressed</dd>
+                                </div>
+                                <div>
+                                    <dt class="df-label">Target size</dt>
+                                    <dd class="df-value vc-tone-ok">&lt; 100.00 MB</dd>
+                                    <dd class="df-sub">88.48 MB out &middot; 3,132 kbps &middot; 80.6% smaller</dd>
+                                </div>
+                            </dl>
+                            <details class="df-details">
+                                <summary>How the PCIe numbers are calculated</summary>
+                                <div class="df-details-body space-y-3">
+                                    <p>One raw frame in NV12 / YUV420p takes width &times; height &times; 1.5 bytes.</p>
+                                    <ul class="space-y-3 font-mono text-xs">
+                                        <li><span class="vc-tone-accent font-bold">1080p:</span> 1920 &times; 1080 &times; 1.5 = 3,110,400 B/frame (3.11 MB) &times; 14,216 = <strong class="vc-tone-paper">44.22 GB</strong> <span class="vc-tone-muted">(186.6 MB/s at playback speed)</span></li>
+                                        <li><span class="vc-tone-warn font-bold">720p:</span> 1280 &times; 720 &times; 1.5 = 1,382,400 B/frame (1.38 MB) &times; 14,216 = <strong class="vc-tone-paper">19.65 GB</strong> <span class="vc-tone-muted">(82.9 MB/s at playback speed)</span></li>
+                                    </ul>
+                                    <p><strong class="vc-tone-accent">Native 1080p:</strong> frames never leave VRAM. Only the compressed bitstream crosses PCIe: 457 MB in + 88 MB out &asymp; <strong class="vc-tone-paper">545 MB</strong>.</p>
+                                    <p><strong class="vc-tone-warn">Downscaled to 720p (legacy hybrid):</strong> FFmpeg downloads every decoded 1080p frame to system RAM for CPU Lanczos scaling (44.22 GB device &rarr; host), then uploads the 720p frames back to NVENC (19.65 GB host &rarr; device). With the bitstream that is &asymp; <strong class="vc-tone-warn">64.41 GB</strong> of PCIe traffic.</p>
+                                </div>
+                            </details>
+                        </div>
+                    </div>
+
+                    <div id="sec-topology-rack" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">2 &middot; Mode explorer</p>
+                            <h4 class="df-title">Pick a pipeline, see which hardware does the work</h4>
+                            <p class="df-lead">Each mode highlights the hardware it uses and shows how much data crosses the PCIe bus for the test clip.</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6" id="dataflow-mode-btns" role="group" aria-label="Pipeline mode">
+                            <button type="button" data-mode="unscaled" aria-pressed="true" class="df-mode-btn mode-btn-active">
+                                <span class="flex items-center gap-2"><span class="df-dot"></span><span class="df-mode-name">Native 1080p</span></span>
+                                <span class="df-mode-sub">No scaling &middot; ~545 MB PCIe</span>
+                            </button>
+                            <button type="button" data-mode="downscaled" aria-pressed="false" class="df-mode-btn">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-warn"></span><span class="df-mode-name">Legacy hybrid</span></span>
+                                <span class="df-mode-sub">CPU scaling &middot; ~64.4 GB PCIe</span>
+                            </button>
+                            <button type="button" data-mode="cpu" aria-pressed="false" class="df-mode-btn">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-soft"></span><span class="df-mode-name">CPU fallback</span></span>
+                                <span class="df-mode-sub">Software only &middot; 0 MB PCIe</span>
+                            </button>
+                            <button type="button" data-mode="zerocopy" aria-pressed="false" class="df-mode-btn">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-ok"></span><span class="df-mode-name">Zero-copy</span></span>
+                                <span class="df-mode-sub"><span class="vc-tone-ok font-bold">Current</span> &middot; GPU scaling &middot; ~545 MB PCIe</span>
+                            </button>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                            <div class="lg:col-span-7 space-y-3">
+                                <div id="domain-storage" class="flow-node-active df-bay">
+                                    <div class="df-bay-head">
+                                        <span class="df-dot tone-ok"></span>
+                                        <span class="df-bay-title">Storage</span>
+                                        <span class="df-chip vc-chip-ok">NVMe / disk</span>
+                                    </div>
+                                    <div class="df-bay-grid">
+                                        <div class="df-cell">
+                                            <div class="df-label">Input bitstream</div>
+                                            <div class="df-value vc-tone-ok">457.00 MB</div>
+                                            <div class="df-sub">input.mp4 (H.264)</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">Muxed output</div>
+                                            <div class="df-value vc-tone-accent">&lt; 100.00 MB</div>
+                                            <div class="df-sub">output.mp4 (<a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline font-mono">+faststart</a>)</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="domain-host" class="flow-node-active df-bay">
+                                    <div class="df-bay-head">
+                                        <span class="df-dot"></span>
+                                        <span class="df-bay-title">System memory &amp; CPU</span>
+                                        <span class="df-chip vc-chip-accent">DDR4 / DDR5</span>
+                                    </div>
+                                    <div class="df-bay-grid">
+                                        <div class="df-cell">
+                                            <div class="df-label">Demux buffers</div>
+                                            <div class="df-value vc-tone-accent">O(1) streaming</div>
+                                            <div class="df-sub">Packets are read as needed</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label" id="df-scale-label">CPU Lanczos Scale</div>
+                                            <div class="df-value" id="df-scale-status">Bypassed (Native)</div>
+                                            <div class="df-sub">libswscale filtergraph</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="domain-pcie" class="flow-node-active df-bay">
+                                    <div class="df-bay-head">
+                                        <span class="df-dot tone-warn"></span>
+                                        <span class="df-bay-title">PCIe 4.0 x16 bus</span>
+                                        <span id="df-bus-status" class="df-chip vc-tone-ok">Minimal (bitstream only)</span>
+                                    </div>
+                                    <div class="df-bay-grid">
+                                        <div class="df-cell">
+                                            <div class="df-label">Host &rarr; GPU (H2D)</div>
+                                            <div class="df-value vc-tone-warn" id="df-h2d-vol">~457 MB (Stream)</div>
+                                            <div class="df-sub">Inbound to VRAM</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">GPU &rarr; host (D2H)</div>
+                                            <div class="df-value vc-tone-warn" id="df-d2h-vol">~88.5 MB (Muxed)</div>
+                                            <div class="df-sub">Outbound to host</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div id="domain-gpu" class="flow-node-active df-bay">
+                                    <div class="df-bay-head">
+                                        <span class="df-dot tone-soft"></span>
+                                        <span class="df-bay-title">GPU silicon &amp; VRAM</span>
+                                        <span class="df-chip vc-chip-accent">Hardware ASICs</span>
+                                    </div>
+                                    <div class="df-bay-grid">
+                                        <div class="df-cell">
+                                            <div class="df-label">NVDEC</div>
+                                            <div class="df-value vc-tone-accent">Hardware decode</div>
+                                            <div class="df-sub">Direct VRAM surface</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">NVENC</div>
+                                            <div class="df-value vc-tone-accent">Hardware encode</div>
+                                            <div class="df-sub">VBR multipass fullres</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="lg:col-span-5">
+                                <div class="df-card p-5 h-full" aria-live="polite">
+                                    <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b">
+                                        <span class="df-card-title">Live readout</span>
+                                        <span id="df-mode-badge" class="df-chip vc-chip-accent">Direct Hardware Path</span>
+                                    </div>
+
+                                    <div class="grid grid-cols-2 gap-3 mb-4">
+                                        <div class="df-cell">
+                                            <div class="df-label">Total PCIe volume</div>
+                                            <div id="metric-pcie" class="df-value vc-tone-accent">~545 MB Total</div>
+                                            <div id="metric-pcie-sub" class="df-sub">99.1% Bus Reduction</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">Frame pixel format</div>
+                                            <div id="metric-pixfmt" class="df-value vc-tone-accent">pix_fmt: cuda</div>
+                                            <div id="metric-pixfmt-sub" class="df-sub">VRAM Surface</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">Scaling location</div>
+                                            <div id="metric-scale" class="df-value vc-tone-ok">Bypassed</div>
+                                            <div id="metric-scale-sub" class="df-sub">Zero Pixel Copies</div>
+                                        </div>
+                                        <div class="df-cell">
+                                            <div class="df-label">Host CPU load</div>
+                                            <div id="metric-cpu" class="df-value">&lt; 5% Load</div>
+                                            <div id="metric-cpu-sub" class="df-sub">Demux / Telemetry</div>
+                                        </div>
+                                    </div>
+
+                                    <h5 id="df-mode-title" class="df-card-title">Hardware Native Unscaled (1080p60)</h5>
+                                    <p id="df-mode-note" class="mt-2 text-xs vc-tone-accent">Zero-copy VRAM execution with zero software scaling copies.</p>
+                                    <p id="df-mode-summary" class="df-lead mt-3">
+                                        Frames are demuxed from storage and streamed as compressed NAL packets across PCIe into GPU VRAM. NVDEC decodes into CUDA surfaces, the frame scaling filter is completely bypassed (zero software pixel copies), and NVENC encodes directly on-chip. Only compressed bitstream traverses PCIe.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <p class="df-callout mt-6">
+                            <strong>Why it matters:</strong>
+                            When the BPP calculator decides to downscale (for example 1080p to 720p), running the scaler on the CPU forces a ~64 GB PCIe roundtrip. The zero-copy pipeline resizes frames in video memory with each vendor's native scaler instead:
+                            <span class="df-code">scale_cuda</span> on NVIDIA, <span class="df-code">scale_vaapi</span> on VA-API, <span class="df-code">vpp_amf</span> on AMD, <span class="df-code">vpp_qsv</span> on Intel and <span class="df-code">scale_vt</span> on macOS.
+                        </p>
+                    </div>
+
+                    <div id="sec-physical-schematics" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">3 &middot; Pipeline diagrams</p>
+                            <h4 class="df-title">How the pipeline evolved: three physical paths</h4>
+                            <p class="df-lead">With native 1080p, frames stay in VRAM. Once downscaled, where the scaler runs decides how much raw video crosses the PCIe bus.</p>
+                        </div>
+
+                        <div id="schematic-view-controls" class="flex flex-wrap gap-2 mb-6" role="group" aria-label="Diagram view">
+                            <button type="button" data-schematic="path1" aria-pressed="false" class="schematic-btn">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-soft"></span>Path 1 &middot; CPU decode</span>
+                                <span class="df-btn-sub">v1.1.6-pre &middot; 19.7 GB PCIe</span>
+                            </button>
+                            <button type="button" data-schematic="path2" aria-pressed="false" class="schematic-btn">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-warn"></span>Path 2 &middot; Legacy hybrid</span>
+                                <span class="df-btn-sub">v1.1.6 &middot; 64.4 GB PCIe</span>
+                            </button>
+                            <button type="button" data-schematic="path3" aria-pressed="true" class="schematic-btn schematic-btn-active">
+                                <span class="flex items-center gap-2"><span class="df-dot tone-ok"></span>Path 3 &middot; Zero-copy</span>
+                                <span class="df-btn-sub">Current (CUDA example) &middot; 545 MB PCIe</span>
+                            </button>
+                            <button type="button" data-schematic="compare" aria-pressed="false" class="schematic-btn">
+                                Compare 2 vs 3
+                                <span class="df-btn-sub">Side by side</span>
+                            </button>
+                            <button type="button" data-schematic="all" aria-pressed="false" class="schematic-btn">
+                                Show all
+                                <span class="df-btn-sub">Paths 1, 2 &amp; 3</span>
+                            </button>
+                        </div>
+
+                        <div id="schematic-cards-container" class="df-path-stack">
+                            <article id="schematic-card-path1" class="df-path-card hidden" aria-labelledby="path1-title">
+                                <header class="df-path-head">
+                                    <div>
+                                        <p class="df-eyebrow">Path 1 &middot; v1.1.6-pre intermediate build</p>
+                                        <h5 id="path1-title" class="df-path-title">CPU software decode bottleneck</h5>
+                                        <p class="df-path-desc"><span class="df-code">-hwaccel cuda</span> was omitted, so every frame decoded on the CPU while NVDEC sat idle.</p>
+                                    </div>
+                                    <span class="df-chip vc-chip-accent">CPU 80% &middot; NVDEC idle</span>
+                                </header>
+                                <div class="mermaid-diagram-wrapper">
+                                    <div class="diagram-viewport">
+                                        <img src="assets/path1.svg" width="896" height="420" loading="lazy" alt="Path 1 CPU Software Decode Bottleneck Flowchart">
+                                    </div>
+                                </div>
+                                <div class="df-domains">
+                                    <section class="df-domain">
+                                        <h6 class="df-domain-title"><span>System RAM &amp; CPU</span><span class="df-domain-tag">80% threads</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label">CPU software decode</span><span class="df-lane-value">14,216 frames on CPU</span></li>
+                                            <li class="df-lane"><span class="df-label">CPU Lanczos scaling</span><span class="df-lane-value">scale=-2:720 on host CPU</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot">CPU-bound: 30.1 s encode time</p>
+                                    </section>
+                                    <section class="df-domain">
+                                        <h6 class="df-domain-title"><span>PCIe 4.0 x16 bus</span><span class="df-domain-tag">One direction</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">H2D upload</span><span class="df-value vc-tone-warn">19.65 GB</span></div><span class="df-sub block">Host RAM &rarr; NVENC (720p60)</span></li>
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">D2H outbound</span><span class="df-value vc-tone-ok">88.50 MB</span></div><span class="df-sub block">NVENC &rarr; disk (bitstream)</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot">Total PCIe volume: 19.74 GB</p>
+                                    </section>
+                                    <section class="df-domain">
+                                        <h6 class="df-domain-title"><span>GPU silicon &amp; VRAM</span><span class="df-domain-tag">Unbalanced</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label vc-tone-danger">NVDEC decoder</span><span class="df-lane-value vc-tone-danger">0% (idle, starved)</span></li>
+                                            <li class="df-lane"><span class="df-label">NVENC encoder</span><span class="df-lane-value">Starved by CPU decode</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot">Fix: pass <span class="df-code">-hwaccel cuda</span></p>
+                                    </section>
+                                </div>
+                            </article>
+
+                            <article id="schematic-card-path2" class="df-path-card hidden" aria-labelledby="path2-title">
+                                <header class="df-path-head">
+                                    <div>
+                                        <p class="df-eyebrow vc-tone-warn">Path 2 &middot; v1.1.6 legacy hybrid</p>
+                                        <h5 id="path2-title" class="df-path-title">GPU decode, CPU scale: the PCIe roundtrip</h5>
+                                        <p class="df-path-desc">NVDEC decodes on the GPU, but the Lanczos scaler runs in CPU software, forcing a 64.41 GB roundtrip.</p>
+                                    </div>
+                                    <span class="df-chip vc-chip-warn">PCIe: ~64.41 GB roundtrip</span>
+                                </header>
+                                <div class="mermaid-diagram-wrapper">
+                                    <div class="diagram-viewport">
+                                        <img src="assets/path2.svg" width="896" height="420" loading="lazy" alt="Path 2 Legacy Hybrid Downscale Pipeline Flowchart">
+                                    </div>
+                                </div>
+                                <div class="df-domains">
+                                    <section class="df-domain">
+                                        <h6 class="df-domain-title"><span>System RAM</span><span class="df-domain-tag">DDR4 / DDR5</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label">Demux stream</span><span class="df-lane-value vc-tone-accent">457.00 MB bitstream</span></li>
+                                            <li class="df-lane"><span class="df-label vc-tone-warn">D2H 1080p frames</span><span class="df-lane-value vc-tone-warn">44.22 GB raw NV12</span></li>
+                                            <li class="df-lane"><span class="df-label">H2D 720p frames</span><span class="df-lane-value vc-tone-warn">19.65 GB scaled NV12</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot">Host CPU scaling: ~52% load</p>
+                                    </section>
+                                    <section class="df-domain tone-warn">
+                                        <h6 class="df-domain-title"><span>PCIe 4.0 x16 bus</span><span class="df-domain-tag">Roundtrip</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">1 &middot; H2D inbound</span><span class="df-value vc-tone-accent">457.00 MB</span></div></li>
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label vc-tone-warn">2 &middot; D2H download</span><span class="df-value vc-tone-warn">44.22 GB</span></div></li>
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label vc-tone-warn">3 &middot; H2D upload</span><span class="df-value vc-tone-warn">19.65 GB</span></div></li>
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">4 &middot; D2H mux</span><span class="df-value vc-tone-ok">88.50 MB</span></div></li>
+                                        </ul>
+                                        <p class="df-domain-foot vc-tone-warn">Total PCIe: 64.41 GB (~2.7 GB/s)</p>
+                                    </section>
+                                    <section class="df-domain">
+                                        <h6 class="df-domain-title"><span>GPU silicon &amp; VRAM</span><span class="df-domain-tag">Hardware ASICs</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label">NVDEC decoder</span><span class="df-lane-value">Active (~57% engine)</span></li>
+                                            <li class="df-lane"><span class="df-label vc-tone-warn">Surface ejection</span><span class="df-lane-value">VRAM &rarr; host download</span></li>
+                                            <li class="df-lane"><span class="df-label">NVENC encoder</span><span class="df-lane-value">Active (~81% engine)</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot">24.0 s encode</p>
+                                    </section>
+                                </div>
+                            </article>
+
+                            <article id="schematic-card-path3" class="df-path-card" aria-labelledby="path3-title">
+                                <header class="df-path-head">
+                                    <div>
+                                        <p class="df-eyebrow vc-tone-ok">Path 3 &middot; Current implementation (CUDA example)</p>
+                                        <h5 id="path3-title" class="df-path-title">Zero-copy: decode, scale and encode in VRAM</h5>
+                                        <p class="df-path-desc">Decoded surfaces stay in GPU memory and <span class="df-code">scale_cuda</span> resizes them on-chip, so only compressed data crosses PCIe.</p>
+                                    </div>
+                                    <span class="df-chip vc-chip-ok">PCIe: 545.5 MB &middot; 99.1% less</span>
+                                </header>
+                                <div class="mermaid-diagram-wrapper">
+                                    <div class="diagram-viewport">
+                                        <img src="assets/path3.svg" width="896" height="420" loading="lazy" alt="Path 3 Zero-Copy scale_cuda Pipeline Flowchart">
+                                    </div>
+                                </div>
+                                <div class="df-domains">
+                                    <section class="df-domain tone-ok">
+                                        <h6 class="df-domain-title"><span>System RAM</span><span class="df-domain-tag">O(1) streaming</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label">Demux inbound</span><span class="df-lane-value vc-tone-accent">457.00 MB bitstream</span></li>
+                                            <li class="df-lane"><span class="df-label">Mux outbound</span><span class="df-lane-value vc-tone-ok">88.50 MB encoded</span></li>
+                                            <li class="df-lane"><span class="df-label vc-tone-ok">Software pixel copies</span><span class="df-lane-value">0.00 GB</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot vc-tone-ok">709 MB RAM &middot; ~7% CPU</p>
+                                    </section>
+                                    <section class="df-domain tone-ok">
+                                        <h6 class="df-domain-title"><span>PCIe 4.0 x16 bus</span><span class="df-domain-tag">Bitstream only</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">1 &middot; H2D inbound</span><span class="df-value vc-tone-accent">457.00 MB</span></div></li>
+                                            <li class="df-lane"><div class="df-lane-row"><span class="df-label">2 &middot; D2H outbound</span><span class="df-value vc-tone-ok">88.50 MB</span></div></li>
+                                            <li class="df-lane"><span class="df-label vc-tone-ok">Bandwidth saved</span><span class="df-lane-value vc-tone-ok">63.86 GB eliminated</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot vc-tone-ok">Total PCIe: 545.5 MB</p>
+                                    </section>
+                                    <section class="df-domain tone-ok">
+                                        <h6 class="df-domain-title"><span>GPU silicon &amp; VRAM</span><span class="df-domain-tag">100% VRAM resident</span></h6>
+                                        <ul class="df-lanes">
+                                            <li class="df-lane"><span class="df-label">NVDEC decoder</span><span class="df-lane-value">Direct CUDA surface</span></li>
+                                            <li class="df-lane"><span class="df-label vc-tone-ok">scale_cuda</span><span class="df-lane-value vc-tone-ok">On-chip Lanczos resize</span></li>
+                                            <li class="df-lane"><span class="df-label">NVENC encoder</span><span class="df-lane-value">Direct VRAM encode</span></li>
+                                        </ul>
+                                        <p class="df-domain-foot vc-tone-ok">Measured 23.8 s encode</p>
+                                    </section>
+                                </div>
+                                <p class="df-callout">
+                                    <strong>Current implementation:</strong>
+                                    <span class="df-code">-hwaccel cuda -hwaccel_output_format cuda</span> with <span class="df-code">-vf scale_cuda=-2:720:interp_algo=lanczos</span> keeps decoded surfaces entirely in VRAM.
+                                </p>
+                            </article>
+                        </div>
+                    </div>
+
+                    <div id="sec-comparison-matrix" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">4 &middot; Benchmarks</p>
+                                <h4 class="df-title">Every version side by side</h4>
+                                <p class="df-lead">1080p60 test clip (236.95 s, 14,216 frames, 457.00 MB) on RTX 4060 + Ryzen 7 7435HS. Click any build below to inspect its PCIe, CPU, RAM, and wall-clock profile.</p>
+                            </div>
+                            <div class="sm-scenario-controls" role="group" aria-label="Build version benchmark selector">
+                                <button type="button" class="sm-btn" data-bench-ver="v115" aria-pressed="false">v1.1.5 (2-pass)</button>
+                                <button type="button" class="sm-btn" data-bench-ver="v116pre" aria-pressed="false">v1.1.6-pre (Path 1)</button>
+                                <button type="button" class="sm-btn" data-bench-ver="v116" aria-pressed="false">v1.1.6 (Path 2)</button>
+                                <button type="button" class="sm-btn sm-btn-active" data-bench-ver="current" aria-pressed="true">Current (Path 3)</button>
+                            </div>
+                        </div>
+
+                        <div class="df-card sm-explorer">
+                            <div class="ix-ver-grid" role="group" aria-label="Select release architecture">
+                                <button type="button" class="sm-node" data-bench-ver="v115" aria-pressed="false">
+                                    <span class="sm-node-title vc-tone-danger">v1.1.5 &middot; 2-Pass Legacy</span>
+                                    <span class="sm-node-sub">~128 GB PCIe &middot; 38% CPU &middot; 38.7 s</span>
+                                </button>
+                                <button type="button" class="sm-node" data-bench-ver="v116pre" aria-pressed="false">
+                                    <span class="sm-node-title vc-tone-accent">v1.1.6-pre &middot; Path 1</span>
+                                    <span class="sm-node-sub">~19.74 GB PCIe &middot; 80% CPU &middot; 30.1 s</span>
+                                </button>
+                                <button type="button" class="sm-node" data-bench-ver="v116" aria-pressed="false">
+                                    <span class="sm-node-title vc-tone-warn">v1.1.6 &middot; Path 2 Hybrid</span>
+                                    <span class="sm-node-sub">~64.41 GB PCIe &middot; 52% CPU &middot; 24.0 s</span>
+                                </button>
+                                <button type="button" class="sm-node is-active" data-bench-ver="current" aria-pressed="true">
+                                    <span class="sm-node-title vc-tone-ok">Current &middot; Path 3 Zero-Copy</span>
+                                    <span class="sm-node-sub">0.55 GB PCIe &middot; 7% CPU &middot; 23.8 s</span>
+                                </button>
+                            </div>
+
+                            <div class="ix-metrics-grid">
+                                <div class="ix-metric-box">
+                                    <div class="ix-metric-head"><span>PCIe Bus Volume</span><strong id="bench-pcie-val" class="font-mono vc-tone-ok">0.55 GB (&minus;99.1%)</strong></div>
+                                    <div class="df-meter ix-meter-lg"><span id="bench-pcie-bar" class="df-meter-ok" style="width:1%"></span></div>
+                                    <span id="bench-pcie-sub" class="df-sub">Compressed packets only vs 128 GB peak</span>
+                                </div>
+                                <div class="ix-metric-box">
+                                    <div class="ix-metric-head"><span>Host CPU Load</span><strong id="bench-cpu-val" class="font-mono vc-tone-ok">7%</strong></div>
+                                    <div class="df-meter ix-meter-lg"><span id="bench-cpu-bar" class="df-meter-ok" style="width:7%"></span></div>
+                                    <span id="bench-cpu-sub" class="df-sub">Peak RAM: 709 MB &middot; GPU NVDEC 56% &middot; CUDA 21%</span>
+                                </div>
+                                <div class="ix-metric-box">
+                                    <div class="ix-metric-head"><span>Wall-Clock Encode</span><strong id="bench-time-val" class="font-mono vc-tone-ok">23.8 s</strong></div>
+                                    <div class="df-meter ix-meter-lg"><span id="bench-time-bar" class="df-meter-ok" style="width:61%"></span></div>
+                                    <span id="bench-time-sub" class="df-sub">1 pass &middot; GPU NVDEC (&times;1) &middot; scale_cuda</span>
+                                </div>
+                            </div>
+
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Selected Build</span>
+                                <span id="bench-summary" class="sm-trace-text">Current (v1.3.0-rc5): Path 3 removes 99.1% of PCIe traffic down to 545 MB and cuts CPU use from 52% to 7%. Wall time stays 23.8 s because NVENC is the throughput bound.</span>
+                            </div>
+                        </div>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Full 4-version benchmark matrix table</summary>
+                            <div class="df-details-body">
+                                <div class="overflow-x-auto">
+                                    <table class="df-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Metric</th>
+                                                <th scope="col"><span class="vc-tone-danger">v1.1.5</span><span class="df-sub block">2 passes, downscaled</span></th>
+                                                <th scope="col"><span class="vc-tone-accent">v1.1.6-pre</span><span class="df-sub block">Path 1 &middot; CPU decode</span></th>
+                                                <th scope="col"><span class="vc-tone-warn">v1.1.6</span><span class="df-sub block">Path 2 &middot; legacy hybrid</span></th>
+                                                <th scope="col" class="df-col-current"><span class="vc-tone-ok">Current</span><span class="df-sub block">Path 3 &middot; zero-copy</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row">Passes executed</th>
+                                                <td class="vc-tone-danger">2 (fake pass 1)</td>
+                                                <td>1</td>
+                                                <td class="vc-tone-warn">1</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">1</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Video decode</th>
+                                                <td>GPU NVDEC (&times;2)</td>
+                                                <td class="vc-tone-accent font-bold">CPU software (avcodec)</td>
+                                                <td class="vc-tone-accent">GPU NVDEC (&times;1)</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">GPU NVDEC (&times;1)</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Scaling</th>
+                                                <td>CPU software (&times;2)</td>
+                                                <td>CPU software</td>
+                                                <td class="vc-tone-warn">CPU software (lanczos)</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">GPU CUDA cores (scale_cuda)</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">PCIe bus volume</th>
+                                                <td class="vc-tone-danger font-bold">~128 GB (2 roundtrips)</td>
+                                                <td class="vc-tone-accent">~19.74 GB (H2D scaled)</td>
+                                                <td class="vc-tone-warn font-bold">~64.41 GB (1 roundtrip)</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">0.55 GB (&minus;99.1%)</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Peak process RAM</th>
+                                                <td>661 MB</td>
+                                                <td>964 MB</td>
+                                                <td class="vc-tone-warn">902 MB</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">709 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">CPU, share of all threads</th>
+                                                <td>38%</td>
+                                                <td class="vc-tone-danger font-bold">80% (NVENC starved)</td>
+                                                <td>52%</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">7%</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">GPU decode engine</th>
+                                                <td>70%</td>
+                                                <td class="vc-tone-muted">0% (idle)</td>
+                                                <td class="vc-tone-accent">57%</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">56%</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">GPU 3D / CUDA engine</th>
+                                                <td>34%</td>
+                                                <td class="vc-tone-muted">15%</td>
+                                                <td class="vc-tone-muted">35%</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">21% (scale_cuda)</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Wall-clock encode</th>
+                                                <td class="vc-tone-danger font-bold">38.7 s</td>
+                                                <td class="vc-tone-accent">30.1 s (CPU-bound)</td>
+                                                <td class="vc-tone-warn font-bold">24.0 s</td>
+                                                <td class="df-col-current vc-tone-ok font-bold">23.8 s</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div id="sec-smart-split" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">5 &middot; Split &amp; stitch</p>
+                            <h4 class="df-title">How one video becomes two parallel encodes</h4>
+                            <p class="df-lead">Hardware encodes run as two workers at once. The split point is found by reading packet headers only, so no video is decoded to choose it.</p>
+                        </div>
+
+                        <ol class="df-steps">
+                            <li class="df-step">
+                                <p class="df-eyebrow">Step 1 &middot; Probe</p>
+                                <h5 class="df-card-title">Read packet headers</h5>
+                                <pre class="df-pre">ffprobe -select_streams v:0 -show_entries packet=pts_time,size,flags -of csv=p=0</pre>
+                                <p>A line-by-line reader sums packet sizes and notes keyframe timestamps (<span class="df-code">flags=K</span>) under 10 MB RAM.</p>
+                            </li>
+                            <li class="df-step">
+                                <p class="df-eyebrow">Step 2 &middot; Balance</p>
+                                <h5 class="df-card-title">Split at 50% of the bytes</h5>
+                                <p>The split point <strong>T</strong> is the keyframe closest to half of total byte weight so both workers get equal work.</p>
+                            </li>
+                            <li class="df-step tone-warn">
+                                <p class="df-eyebrow vc-tone-warn">Step 3 &middot; Encode</p>
+                                <h5 class="df-card-title">Two workers in parallel</h5>
+                                <p>Worker 1 encodes <span class="df-code">0 &rarr; T</span>, worker 2 encodes <span class="df-code">T &rarr; end</span> with <span class="df-code">-avoid_negative_ts make_zero</span>.</p>
+                            </li>
+                            <li class="df-step tone-ok">
+                                <p class="df-eyebrow vc-tone-ok">Step 4 &middot; Stitch</p>
+                                <h5 class="df-card-title">Join without re-encoding</h5>
+                                <pre class="df-pre">ffmpeg -f concat -safe 0 -i list.txt -i input -map 0:v:0 -map 1:a:0? -c:v copy -c:a copy -movflags +faststart</pre>
+                                <p>Joins halves with source audio and moves <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="vc-link-inline">moov box</a> to the front.</p>
+                            </li>
+                        </ol>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Show the full split flowchart</summary>
+                            <div class="df-details-body">
+                                <div class="mermaid-diagram-wrapper">
+                                    <div class="diagram-viewport">
+                                        <img src="assets/workflow.svg" width="896" height="420" loading="lazy" alt="Smart Split 3-Phase Workload Partitioning Flowchart">
+                                    </div>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div id="sec-df-references" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">6 &middot; References</p>
+                            <h4 class="df-title">Further reading</h4>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                            <a href="https://developer.nvidia.com/video-codec-sdk" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
+                                <span class="df-card-title flex items-center justify-between">NVIDIA Video Codec SDK</span>
+                                <span class="df-sub block mt-2">NVENC / NVDEC specs and CUDA surface management.</span>
+                            </a>
+                            <a href="https://trac.ffmpeg.org/wiki/HWAccelIntro" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
+                                <span class="df-card-title flex items-center justify-between">FFmpeg HWAccel</span>
+                                <span class="df-sub block mt-2">Hardware acceleration filtergraphs and surface sharing.</span>
+                            </a>
+                            <a href="https://developer.apple.com/documentation/videotoolbox" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
+                                <span class="df-card-title flex items-center justify-between">Apple VideoToolbox</span>
+                                <span class="df-sub block mt-2">Hardware encoding and decoding on Apple Silicon and macOS.</span>
+                            </a>
+                            <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
+                                <span class="df-card-title flex items-center justify-between">MP4 faststart</span>
+                                <span class="df-sub block mt-2">Moving the moov box to the front for progressive streaming.</span>
+                            </a>
+                        </div>
+                    </div>
+            </section>
+
+            <!-- SECTION 5: HDR & COLOR -->
+            <section id="sec-color" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-color">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Background &middot; Decisions &middot; Measurements
+                        </div>
+                        <h2 id="color-title" class="workspace-title"><span>HDR</span> &amp; Color</h2>
+                        <p class="workspace-sub">Codec selection, 8-bit vs 10-bit depth, dynamic range preservation, and measured tone-mapping overhead.</p>
+                    </div>
+                </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="df-stat">
+                            <div class="df-label">Codec</div>
+                            <div class="df-stat-value vc-tone-accent">How is it packed?</div>
+                            <div class="df-sub">H.264, HEVC, AV1: compression method</div>
+                        </div>
+                        <div class="df-stat">
+                            <div class="df-label">Color depth</div>
+                            <div class="df-stat-value">How fine are the steps?</div>
+                            <div class="df-sub">8-bit or 10-bit: shades per channel</div>
+                        </div>
+                        <div class="df-stat tone-warn">
+                            <div class="df-label">Dynamic range</div>
+                            <div class="df-stat-value vc-tone-warn">What do they mean?</div>
+                            <div class="df-sub">SDR or HDR: brightness &amp; gamut</div>
+                        </div>
+                    </div>
+
+                    <div id="sec-color-codec" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">1 &middot; Codec</p>
+                                <h4 class="df-title">The method that compresses the frames</h4>
+                                <p class="df-lead">A codec turns raw frames into a bitstream and back. Click any codec to compare bitrate efficiency against compatibility.</p>
+                            </div>
+                            <div class="sm-scenario-controls" role="group" aria-label="Codec comparison selector">
+                                <button type="button" class="sm-btn" data-color-codec="h264" aria-pressed="false">H.264 (AVC)</button>
+                                <button type="button" class="sm-btn sm-btn-active" data-color-codec="hevc" aria-pressed="true">HEVC (H.265)</button>
+                                <button type="button" class="sm-btn" data-color-codec="av1" aria-pressed="false">AV1</button>
+                            </div>
+                        </div>
+
+                        <div class="df-card sm-explorer">
+                            <div class="ix-grid-3" role="group" aria-label="Video codec comparison cards">
+                                <button type="button" class="sm-node" data-color-codec="h264" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title">H.264 (AVC)</span>
+                                        <span class="df-chip">100% baseline</span>
+                                    </span>
+                                    <span class="df-meter ix-meter-lg"><span class="df-meter-warn" style="width:100%"></span></span>
+                                    <span class="sm-node-sub"><strong>Plays on:</strong> Almost everything</span>
+                                    <span class="sm-node-sub"><strong>10-bit GPU:</strong> Rare, 10-bit H.264 rarely plays</span>
+                                    <span class="sm-node-sub"><strong>In Video-Compression:</strong> Compatibility output; always SDR</span>
+                                </button>
+
+                                <button type="button" class="sm-node is-active" data-color-codec="hevc" aria-pressed="true">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">HEVC (H.265)</span>
+                                        <span class="df-chip vc-chip-ok">50&ndash;70% bits</span>
+                                    </span>
+                                    <span class="df-meter ix-meter-lg"><span class="df-meter-ok" style="width:60%"></span></span>
+                                    <span class="sm-node-sub"><strong>Plays on:</strong> Most modern devices</span>
+                                    <span class="sm-node-sub"><strong>10-bit GPU:</strong> Common (Main 10)</span>
+                                    <span class="sm-node-sub"><strong>In Video-Compression:</strong> Default output; preserves HDR on GPU</span>
+                                </button>
+
+                                <button type="button" class="sm-node" data-color-codec="av1" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-accent">AV1</span>
+                                        <span class="df-chip vc-chip-accent">40&ndash;60% bits</span>
+                                    </span>
+                                    <span class="df-meter ix-meter-lg"><span class="df-meter-ok" style="width:50%"></span></span>
+                                    <span class="sm-node-sub"><strong>Plays on:</strong> Newer devices only</span>
+                                    <span class="sm-node-sub"><strong>10-bit GPU:</strong> Recent GPUs only (RTX 40 / Arc)</span>
+                                    <span class="sm-node-sub"><strong>In Video-Compression:</strong> Hardware browser output &amp; CLI input</span>
+                                </button>
+                            </div>
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Codec Takeaway</span>
+                                <span id="color-codec-summary" class="sm-trace-text">HEVC (H.265): Default output &mdash; needs roughly 50&ndash;70% of H.264&rsquo;s bitrate and supports 10-bit HDR on modern GPU encoders.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sec-color-depth" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">2 &middot; Color depth</p>
+                            <h4 class="df-title">How many steps exist between black and white</h4>
+                            <p class="df-lead">More bits make steps between neighboring shades smaller so smooth gradients do not band.</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div class="df-card p-5">
+                                <div class="flex items-baseline justify-between gap-3">
+                                    <span class="df-card-title">8-bit</span>
+                                    <span class="df-sub">256 levels &middot; 16.7 million colors</span>
+                                </div>
+                                <div class="df-ramp df-ramp-coarse mt-3" role="img" aria-label="Gradient with visible bands"></div>
+                                <p class="df-sub mt-3">A raw 4K frame takes 12.4 MB (NV12).</p>
+                            </div>
+                            <div class="df-card p-5">
+                                <div class="flex items-baseline justify-between gap-3">
+                                    <span class="df-card-title">10-bit</span>
+                                    <span class="df-sub">1,024 levels &middot; 1.07 billion colors</span>
+                                </div>
+                                <div class="df-ramp df-ramp-fine mt-3" role="img" aria-label="Gradient with much finer bands"></div>
+                                <p class="df-sub mt-3">A raw 4K frame takes 24.9 MB (P010).</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sec-color-hdr" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">3 &middot; Dynamic range</p>
+                                <h4 class="df-title">What the stored numbers mean</h4>
+                                <p class="df-lead">Transfer functions map stored values to brightness, and primaries define RGB gamut. Reading HDR numbers as SDR looks flat and gray.</p>
+                            </div>
+                            <div class="sm-scenario-controls" role="group" aria-label="Dynamic range selector">
+                                <button type="button" class="sm-btn" data-color-range="sdr" aria-pressed="false">SDR (BT.709)</button>
+                                <button type="button" class="sm-btn sm-btn-active" data-color-range="hdr10" aria-pressed="true">HDR10 (PQ)</button>
+                                <button type="button" class="sm-btn" data-color-range="hlg" aria-pressed="false">HLG</button>
+                            </div>
+                        </div>
+
+                        <div class="df-card sm-explorer">
+                            <div class="ix-grid-3" role="group" aria-label="Dynamic range profile cards">
+                                <button type="button" class="sm-node" data-color-range="sdr" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title">SDR &middot; BT.709</span>
+                                        <span class="df-chip">8-bit</span>
+                                    </span>
+                                    <span class="sm-node-sub"><strong>Brightness:</strong> ~100 nits</span>
+                                    <span class="sm-node-sub"><strong>Gamut:</strong> BT.709</span>
+                                    <span class="sm-node-sub"><strong>Transfer tag:</strong> <span class="df-code">bt709</span> or none</span>
+                                </button>
+
+                                <button type="button" class="sm-node is-active" data-color-range="hdr10" aria-pressed="true">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-warn">HDR10 &middot; PQ</span>
+                                        <span class="df-chip vc-chip-warn">10-bit</span>
+                                    </span>
+                                    <span class="sm-node-sub"><strong>Brightness:</strong> Absolute, up to 10,000 nits</span>
+                                    <span class="sm-node-sub"><strong>Gamut:</strong> BT.2020 wide gamut</span>
+                                    <span class="sm-node-sub"><strong>Transfer tag:</strong> <span class="df-code">smpte2084</span></span>
+                                </button>
+
+                                <button type="button" class="sm-node" data-color-range="hlg" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">HLG &middot; Hybrid Log-Gamma</span>
+                                        <span class="df-chip vc-chip-ok">10-bit</span>
+                                    </span>
+                                    <span class="sm-node-sub"><strong>Brightness:</strong> Relative, ~1,000 nits</span>
+                                    <span class="sm-node-sub"><strong>Gamut:</strong> BT.2020 wide gamut</span>
+                                    <span class="sm-node-sub"><strong>Transfer tag:</strong> <span class="df-code">arib-std-b67</span></span>
+                                </button>
+                            </div>
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Transfer Curve</span>
+                                <span id="color-range-summary" class="sm-trace-text">HDR10 (smpte2084, BT.2020, 10-bit): Absolute brightness up to 10,000 nits; kept directly on GPU HEVC or tone-mapped via zscale+Hable for SDR.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="sec-color-decisions" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">4 &middot; Putting them together</p>
+                                <h4 class="df-title">What happens to your video</h4>
+                                <p class="df-lead">Click any combination button or card below to inspect whether HDR survives or runs CPU tone mapping.</p>
+                            </div>
+                            <div class="sm-scenario-controls" role="group" aria-label="Color outcome selector">
+                                <button type="button" class="sm-btn" data-color-case="sdr" aria-pressed="false">SDR source</button>
+                                <button type="button" class="sm-btn sm-btn-active" data-color-case="hdr10-gpu" aria-pressed="true">HDR 10-bit + HEVC GPU</button>
+                                <button type="button" class="sm-btn" data-color-case="hdr8-gpu" aria-pressed="false">HDR 8-bit + HEVC GPU</button>
+                                <button type="button" class="sm-btn" data-color-case="hdr-h264" aria-pressed="false">HDR + H.264</button>
+                                <button type="button" class="sm-btn" data-color-case="hdr-cpu" aria-pressed="false">HDR + CPU HEVC</button>
+                            </div>
+                        </div>
+
+                        <div class="df-card sm-explorer">
+                            <div class="ix-case-list" role="group" aria-label="Source and encoder outcome states">
+                                <button type="button" class="sm-node" data-color-case="sdr" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title">SDR &rarr; HEVC or H.264</span>
+                                        <span class="df-chip vc-chip-ok">GPU when supported</span>
+                                    </span>
+                                    <span class="sm-node-sub">Output: <strong>SDR</strong> &mdash; Nothing to convert</span>
+                                </button>
+                                <button type="button" class="sm-node is-active" data-color-case="hdr10-gpu" aria-pressed="true">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">HDR 10-bit &rarr; HEVC (GPU)</span>
+                                        <span class="df-chip vc-chip-ok">GPU when supported</span>
+                                    </span>
+                                    <span class="sm-node-sub">Output: <strong>HDR 10-bit (Main 10)</strong> &mdash; HEVC encoders handle 10-bit</span>
+                                </button>
+                                <button type="button" class="sm-node" data-color-case="hdr8-gpu" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">HDR 8-bit &rarr; HEVC (GPU)</span>
+                                        <span class="df-chip vc-chip-ok">GPU when supported</span>
+                                    </span>
+                                    <span class="sm-node-sub">Output: <strong>HDR 8-bit (Main)</strong> &mdash; Depth follows the source</span>
+                                </button>
+                                <button type="button" class="sm-node" data-color-case="hdr-h264" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-warn">HDR, any depth &rarr; H.264</span>
+                                        <span class="df-chip vc-chip-warn">CPU tone mapping</span>
+                                    </span>
+                                    <span class="sm-node-sub">Output: <strong>SDR 8-bit</strong> &mdash; HDR H.264 lacks broad playback support</span>
+                                </button>
+                                <button type="button" class="sm-node" data-color-case="hdr-cpu" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-warn">HDR, any depth &rarr; HEVC (CPU)</span>
+                                        <span class="df-chip vc-chip-warn">CPU</span>
+                                    </span>
+                                    <span class="sm-node-sub">Output: <strong>SDR 8-bit</strong> &mdash; Bundled x265 is 8-bit on Linux and macOS</span>
+                                </button>
+                            </div>
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Color Path</span>
+                                <span id="color-case-summary" class="sm-trace-text">HDR 10-bit source + GPU HEVC &rarr; HDR 10-bit (Main 10) processed on GPU with zero CPU tone mapping.</span>
+                            </div>
+                        </div>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Full dynamic range &amp; color decision tables</summary>
+                            <div class="df-details-body space-y-4">
+                                <div class="overflow-x-auto">
+                                    <table class="df-table df-table-text">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Property</th>
+                                                <th scope="col">SDR<span class="df-sub block">BT.709</span></th>
+                                                <th scope="col"><span class="vc-tone-warn">HDR10</span><span class="df-sub block">PQ</span></th>
+                                                <th scope="col"><span class="vc-tone-ok">HLG</span><span class="df-sub block">Hybrid Log-Gamma</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row">Brightness</th>
+                                                <td>Mastered for ~100 nits</td>
+                                                <td>Absolute, up to 10,000 nits</td>
+                                                <td>Relative to display, ~1,000 nits</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Color gamut</th>
+                                                <td>BT.709</td>
+                                                <td>BT.2020</td>
+                                                <td>BT.2020</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Usual color depth</th>
+                                                <td>8-bit</td>
+                                                <td>10-bit</td>
+                                                <td>10-bit</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">Transfer tag</th>
+                                                <td><span class="df-code">bt709</span> or none</td>
+                                                <td><span class="df-code">smpte2084</span></td>
+                                                <td><span class="df-code">arib-std-b67</span></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="df-table df-table-text">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Source</th>
+                                                <th scope="col">Output codec</th>
+                                                <th scope="col">Result</th>
+                                                <th scope="col">Where processed</th>
+                                                <th scope="col">Reason</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row">SDR</th>
+                                                <td>HEVC or H.264</td>
+                                                <td>SDR</td>
+                                                <td class="vc-tone-ok font-bold">GPU when supported</td>
+                                                <td>Nothing to convert</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">HDR 10-bit</th>
+                                                <td>HEVC, GPU encoder</td>
+                                                <td>HDR 10-bit (Main 10)</td>
+                                                <td class="vc-tone-ok font-bold">GPU when supported</td>
+                                                <td>HEVC encoders handle 10-bit</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">HDR 8-bit</th>
+                                                <td>HEVC, GPU encoder</td>
+                                                <td>HDR 8-bit (Main)</td>
+                                                <td class="vc-tone-ok font-bold">GPU when supported</td>
+                                                <td>Depth follows the source</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">HDR, any depth</th>
+                                                <td>H.264</td>
+                                                <td>SDR 8-bit</td>
+                                                <td class="vc-tone-warn font-bold">CPU tone mapping</td>
+                                                <td>HDR H.264 lacks broad playback support</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row">HDR, any depth</th>
+                                                <td>HEVC, CPU encoder</td>
+                                                <td>SDR 8-bit</td>
+                                                <td class="vc-tone-warn font-bold">CPU</td>
+                                                <td>Bundled x265 is 8-bit on Linux and macOS</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+
+                    <div id="sec-color-tonemap" class="df-anchor df-block">
+                        <div class="df-block-head">
+                            <p class="df-eyebrow">5 &middot; Tone mapping</p>
+                            <h4 class="df-title">How HDR becomes SDR</h4>
+                            <p class="df-lead">Tone mapping compresses wide brightness into SDR after any downscale so fewer pixels need floating-point conversion.</p>
+                        </div>
+                        <ol class="df-steps">
+                            <li class="df-step">
+                                <p class="df-eyebrow">Step 1 &middot; Linearize</p>
+                                <h5 class="df-card-title">Numbers to light</h5>
+                                <pre class="df-pre">zscale=t=linear:npl=100
+format=gbrpf32le</pre>
+                                <p>Undo HDR transfer so math operates on linear light (1.0 = 100 nits).</p>
+                            </li>
+                            <li class="df-step">
+                                <p class="df-eyebrow">Step 2 &middot; Gamut</p>
+                                <h5 class="df-card-title">BT.2020 to BT.709</h5>
+                                <pre class="df-pre">zscale=p=bt709</pre>
+                                <p>Convert wide primaries to SDR gamut so colors stay saturated.</p>
+                            </li>
+                            <li class="df-step tone-warn">
+                                <p class="df-eyebrow vc-tone-warn">Step 3 &middot; Compress range</p>
+                                <h5 class="df-card-title">Hable curve</h5>
+                                <pre class="df-pre">tonemap=hable:desat=0</pre>
+                                <p>Roll off highlights smoothly instead of clipping to flat white.</p>
+                            </li>
+                            <li class="df-step tone-ok">
+                                <p class="df-eyebrow vc-tone-ok">Step 4 &middot; Re-encode</p>
+                                <h5 class="df-card-title">Light to SDR numbers</h5>
+                                <pre class="df-pre">zscale=t=bt709:m=bt709:r=tv</pre>
+                                <p>Apply SDR transfer and tag BT.709 for standard displays.</p>
+                            </li>
+                        </ol>
+                    </div>
+
+                    <div id="sec-color-benchmarks" class="df-anchor df-block">
+                        <div class="sm-head-bar">
+                            <div class="df-block-head sm-head-copy">
+                                <p class="df-eyebrow">6 &middot; Benchmarks</p>
+                                <h4 class="df-title">What each decision costs</h4>
+                                <p class="df-lead">v1.3.0-rc5 release executables on an RTX 4060 laptop with a Ryzen 7 7435HS. Select a test clip below to compare speed, CPU load, and split-seam accuracy.</p>
+                            </div>
+                        </div>
+
+                        <!-- Interactive HDR vs SDR Clip Comparator -->
+                        <div class="df-card sm-explorer">
+                            <div class="sm-section-bar">
+                                <span class="sm-stage-tag">Keeping HDR vs Converting to SDR</span>
+                                <div class="sm-scenario-controls" role="group" aria-label="HDR vs SDR benchmark clip selector">
+                                    <button type="button" class="sm-btn sm-btn-active" data-hdr-clip="4k-8s" aria-pressed="true">4K60 8.5 s (stays 4K)</button>
+                                    <button type="button" class="sm-btn" data-hdr-clip="4k-12s" aria-pressed="false">4K60 12 s (&rarr; 1440p)</button>
+                                    <button type="button" class="sm-btn" data-hdr-clip="av1-17s" aria-pressed="false">AV1 720p60 17 s (&rarr; 5 MB)</button>
+                                </div>
+                            </div>
+
+                            <div class="ix-grid-2">
+                                <button type="button" class="sm-node is-active" data-hdr-side="hevc" aria-pressed="true">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">HEVC &middot; HDR Kept</span>
+                                        <span id="hdr-hevc-size" class="df-chip vc-chip-ok">16.12 MB</span>
+                                    </span>
+                                    <div class="ix-metric-head"><span>Encode Time</span><strong id="hdr-hevc-time" class="font-mono vc-tone-ok">8.5 s</strong></div>
+                                    <div class="ix-metric-head"><span>CPU Load</span><strong id="hdr-hevc-cpu-txt" class="font-mono vc-tone-ok">2%</strong></div>
+                                    <div class="df-meter ix-meter-lg"><span id="hdr-hevc-cpu-bar" class="df-meter-ok" style="width:2%"></span></div>
+                                </button>
+
+                                <button type="button" class="sm-node" data-hdr-side="h264" aria-pressed="false">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-warn">H.264 &middot; To SDR (CPU Tone-Map)</span>
+                                        <span id="hdr-h264-size" class="df-chip vc-chip-warn">16.50 MB</span>
+                                    </span>
+                                    <div class="ix-metric-head"><span>Encode Time</span><strong id="hdr-h264-time" class="font-mono vc-tone-warn">31.0 s</strong></div>
+                                    <div class="ix-metric-head"><span>CPU Load</span><strong id="hdr-h264-cpu-txt" class="font-mono vc-tone-warn">72%</strong></div>
+                                    <div class="df-meter ix-meter-lg"><span id="hdr-h264-cpu-bar" class="df-meter-warn" style="width:72%"></span></div>
+                                </button>
+                            </div>
+
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Benchmark Delta</span>
+                                <span id="hdr-clip-summary" class="sm-trace-text">HDR10 HEVC 4K60, 8.5 s &rarr; 20 MB (stays 4K): Keeping HDR in HEVC runs 3.6&times; faster (8.5 s vs 31.0 s) at 2% CPU instead of 72%.</span>
+                            </div>
+                        </div>
+
+                        <!-- Interactive v1.2.0 vs v1.3.0-rc5 Split Gap Comparator -->
+                        <div class="df-card sm-explorer mt-4">
+                            <div class="sm-section-bar">
+                                <span class="sm-stage-tag">Against v1.2.0, HEVC (Split Seam &amp; Bitrate)</span>
+                                <div class="sm-scenario-controls" role="group" aria-label="v1.2.0 vs v1.3.0-rc5 clip selector">
+                                    <button type="button" class="sm-btn sm-btn-active" data-split-clip="170s-110mb" aria-pressed="true">4K60 170 s (110 MB)</button>
+                                    <button type="button" class="sm-btn" data-split-clip="vfr-110mb" aria-pressed="false">4K VFR 183 s (110 MB)</button>
+                                    <button type="button" class="sm-btn" data-split-clip="vfr-20mb" aria-pressed="false">4K VFR 183 s (20 MB)</button>
+                                </div>
+                            </div>
+
+                            <div class="ix-grid-2">
+                                <div class="sm-node">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-danger">v1.2.0 (Legacy Split)</span>
+                                        <span id="split-v12-gap" class="df-chip vc-chip-warn">Gap: 43 ms</span>
+                                    </span>
+                                    <span id="split-v12-stats" class="sm-node-sub">41.8 s &middot; 99.57 MB &middot; 4,693 kbps video</span>
+                                </div>
+                                <div class="sm-node is-active">
+                                    <span class="sm-card-head">
+                                        <span class="sm-node-title vc-tone-ok">v1.3.0-rc5 (Current)</span>
+                                        <span id="split-v13-gap" class="df-chip vc-chip-ok">Gap: none</span>
+                                    </span>
+                                    <span id="split-v13-stats" class="sm-node-sub">42.3 s &middot; 99.53 MB &middot; 4,691 kbps video</span>
+                                </div>
+                            </div>
+
+                            <div class="sm-trace-bar" role="status" aria-live="polite">
+                                <span class="sm-trace-pill">Split Alignment</span>
+                                <span id="split-clip-summary" class="sm-trace-text">4K60, 170 s (110 MB, audio copied): v1.3.0-rc5 removes the 43 ms gap at the parallel split point completely.</span>
+                            </div>
+                        </div>
+
+                        <details class="df-details df-card mt-4">
+                            <summary>Full HDR &amp; split benchmark tables</summary>
+                            <div class="df-details-body space-y-4">
+                                <div class="overflow-x-auto">
+                                    <table class="df-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Source and target</th>
+                                                <th scope="col">Output</th>
+                                                <th scope="col">Time</th>
+                                                <th scope="col">CPU</th>
+                                                <th scope="col">Size</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row" rowspan="2">HDR10 HEVC 4K60, 8.5 s<span class="df-sub block">20 MB, stays 4K</span></th>
+                                                <td class="vc-tone-ok">HEVC, HDR kept</td>
+                                                <td>8.5 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-ok" style="width:2%"></span></span>2%</td>
+                                                <td>16.12 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-warn">H.264, to SDR</td>
+                                                <td>31.0 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-warn" style="width:72%"></span></span>72%</td>
+                                                <td>16.50 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row" rowspan="2">HDR10 HEVC 4K60, 12 s<span class="df-sub block">20 MB, scaled to 1440p</span></th>
+                                                <td class="vc-tone-ok">HEVC, HDR kept</td>
+                                                <td>6.2 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-ok" style="width:3%"></span></span>3%</td>
+                                                <td>17.20 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-warn">H.264, to SDR</td>
+                                                <td>21.4 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-warn" style="width:72%"></span></span>72%</td>
+                                                <td>16.73 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row" rowspan="2">HDR10 AV1 720p60, 17 s<span class="df-sub block">5 MB, stays 720p</span></th>
+                                                <td class="vc-tone-ok">HEVC, HDR kept</td>
+                                                <td>3.9 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-ok" style="width:3%"></span></span>3%</td>
+                                                <td>4.64 MB</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-warn">H.264, to SDR</td>
+                                                <td>9.3 s</td>
+                                                <td><span class="df-meter"><span class="df-meter-warn" style="width:52%"></span></span>52%</td>
+                                                <td>4.53 MB</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="df-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">SDR source and target</th>
+                                                <th scope="col">Version</th>
+                                                <th scope="col">Time</th>
+                                                <th scope="col">Size</th>
+                                                <th scope="col">Video bitrate</th>
+                                                <th scope="col">Gap at split</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <tr>
+                                                <th scope="row" rowspan="2">4K60, 170 s<span class="df-sub block">110 MB, audio copied</span></th>
+                                                <td>v1.2.0</td>
+                                                <td>41.8 s</td>
+                                                <td>99.57 MB</td>
+                                                <td>4,693 kbps</td>
+                                                <td class="vc-tone-danger">43 ms</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-ok">v1.3.0-rc5</td>
+                                                <td>42.3 s</td>
+                                                <td>99.53 MB</td>
+                                                <td>4,691 kbps</td>
+                                                <td class="vc-tone-ok">none</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row" rowspan="2">4K, variable rate, 183 s<span class="df-sub block">110 MB, audio copied</span></th>
+                                                <td>v1.2.0</td>
+                                                <td>42.3 s</td>
+                                                <td>99.61 MB</td>
+                                                <td>4,337 kbps</td>
+                                                <td class="vc-tone-danger">486 ms</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-ok">v1.3.0-rc5</td>
+                                                <td>42.9 s</td>
+                                                <td>99.62 MB</td>
+                                                <td>4,348 kbps</td>
+                                                <td class="vc-tone-ok">none</td>
+                                            </tr>
+                                            <tr>
+                                                <th scope="row" rowspan="2">4K, variable rate, 183 s<span class="df-sub block">20 MB, audio re-encoded</span></th>
+                                                <td>v1.2.0</td>
+                                                <td>42.2 s</td>
+                                                <td>18.51 MB</td>
+                                                <td>639 kbps</td>
+                                                <td class="vc-tone-danger">486 ms</td>
+                                            </tr>
+                                            <tr>
+                                                <td class="vc-tone-ok">v1.3.0-rc5</td>
+                                                <td>46.4 s</td>
+                                                <td>18.48 MB</td>
+                                                <td class="vc-tone-ok">703 kbps (+10%)</td>
+                                                <td class="vc-tone-ok">none</td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </details>
+                    </div>
+            </section>
+
+            <!-- SECTION 6: BPP CALCULATOR -->
+            <section id="sec-calc" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-calc">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Bits-Per-Pixel Planner &middot; Threshold &ge; 0.04
+                        </div>
+                        <h2 id="calc-heading" class="workspace-title"><span>BPP</span> Calculator</h2>
+                        <p class="workspace-sub">Inspect how target size drives resolution and FPS scaling to keep Bits-Per-Pixel at or above <span class="font-mono vc-tone-ok font-bold">0.04</span>.</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-4 controls-card">
+                        <h3 class="route-title pb-2 border-b">Source Video Profile</h3>
+                        <div class="space-y-4">
+                            <div>
+                                <label for="calc-mb" class="control-label block mb-2">Target Size (MB)</label>
+                                <input type="number" id="calc-mb" value="100" class="vc-input">
+                            </div>
+                            <div>
+                                <label for="calc-dur" class="control-label block mb-2">Duration (Seconds)</label>
+                                <input type="number" id="calc-dur" value="120" class="vc-input">
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label for="calc-w" class="control-label block mb-2">Width</label>
+                                    <input type="number" id="calc-w" value="2560" class="vc-input">
+                                </div>
+                                <div>
+                                    <label for="calc-h" class="control-label block mb-2">Height</label>
+                                    <input type="number" id="calc-h" value="1440" class="vc-input">
+                                </div>
+                            </div>
+                            <div>
+                                <label for="calc-fps" class="control-label block mb-2">Source FPS</label>
+                                <input type="number" id="calc-fps" value="120" class="vc-input">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="lg:col-span-8 df-card p-5 vc-calc-card">
+                        <div class="flex flex-wrap justify-between items-center gap-3 pb-3 mb-4 border-b">
+                            <h3 class="df-card-title">Logic Candidates</h3>
+                            <span class="df-chip">Threshold: BPP &ge; 0.04</span>
+                        </div>
+                        <div class="overflow-x-auto vc-calc-table-wrap">
+                            <table class="df-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Resolution</th>
+                                        <th scope="col">FPS</th>
+                                        <th scope="col">Calculated BPP</th>
+                                        <th scope="col">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="calc-results"></tbody>
+                            </table>
+                        </div>
+                        <div id="calc-conclusion" class="vc-notice mt-4"></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION 7: HARDWARE PRIORITY MATRIX -->
+            <section id="sec-hw" class="content-section hidden-section animate-fade-in" role="tabpanel" aria-labelledby="nav-tab-hw">
+                <div class="workspace-header">
+                    <div>
+                        <div class="eyebrow">
+                            <span class="eyebrow-dot" aria-hidden="true"></span>
+                            Native CLI Fallback Chain
+                        </div>
+                        <h2 id="hw-heading" class="workspace-title"><span>Hardware</span> Priority Matrix</h2>
+                        <p class="workspace-sub">Probes hardware availability with a dummy encode in fixed order and selects the first working encoder, falling back to CPU last.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3 mb-4" role="group" aria-label="Operating system selector">
+                    <button type="button" id="btn-win" class="os-btn os-btn-active" aria-pressed="true">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.2L21 2.8V11.5H11.5V4.2ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.8V12.5Z"/></svg>
+                        WIN32
+                    </button>
+                    <button type="button" id="btn-lin" class="os-btn" aria-pressed="false">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C9.8 2 8.5 3.7 8.5 6.2C8.5 7.7 8.9 9 8.2 10.2C7.1 12 5.5 14 5.5 16.5C5.5 19 7.6 21 12 21C16.4 21 18.5 19 18.5 16.5C18.5 14 16.9 12 15.8 10.2C15.1 9 15.5 7.7 15.5 6.2C15.5 3.7 14.2 2 12 2Z"/></svg>
+                        LINUX
+                    </button>
+                    <button type="button" id="btn-mac" class="os-btn" aria-pressed="false">
+                        <svg class="vc-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.4 12.7C16.4 10.3 18.3 9.1 18.4 9C17.3 7.4 15.6 7.2 15 7.1C13.6 7 12.2 8 11.5 8C10.8 8 9.7 7.1 8.5 7.1C7 7.1 5.6 8 4.8 9.4C3.2 12.2 4.4 16.3 5.9 18.5C6.7 19.6 7.6 20.8 8.8 20.8C10 20.7 10.4 20 11.8 20C13.2 20 13.6 20.8 14.8 20.7C16.1 20.7 16.9 19.6 17.6 18.5C18.5 17.2 18.9 16 18.9 15.9C18.8 15.9 16.4 15 16.4 12.7ZM14.1 5.6C14.7 4.8 15.2 3.8 15 2.7C14.1 2.7 12.9 3.3 12.3 4.1C11.7 4.8 11.2 5.9 11.4 6.9C12.4 7 13.5 6.4 14.1 5.6Z"/></svg>
+                        MACOS
+                    </button>
+                </div>
+
+                <div class="controls-card">
+                    <h3 id="os-title" class="route-title pb-3 border-b">Windows Priority</h3>
+                    <div id="priority-chain" class="space-y-3"></div>
+                    <div class="vc-notice flex gap-3 items-start">
+                        <svg class="vc-icon vc-tone-accent mt-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                        <p id="os-note"></p>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+    <footer class="site-footer">
+        Video-Compression &middot; Local Browser Compressor &amp; Architecture Explorer &middot;
+        <a href="https://github.com/SimpNick6703/Video-Compression" target="_blank" rel="noopener noreferrer" class="vc-link-inline">
+            GitHub Repository
+        </a>
+    </footer>
+
+    <script type="module" src="./src/main.ts"></script>
+</body>
+</html>
