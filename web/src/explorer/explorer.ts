@@ -443,11 +443,82 @@ export function initExplorer(): ExplorerController {
         // Storage may be unavailable in restricted contexts.
     }
 
+    const siteHeader = document.getElementById('site-header');
+    const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+    const mobileTocBar = document.getElementById('mobile-toc-bar');
+    const navRepoMobile = document.querySelector<HTMLAnchorElement>('.nav-repo-mobile');
     const navBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('.nav-btn'));
     const sections = Array.from(document.querySelectorAll<HTMLElement>('.content-section'));
     const tabScrollPositions = new Map<string, number>();
     let activeTab =
         sections.find((sec) => !sec.classList.contains('hidden-section'))?.id ?? 'sec-architecture';
+
+    function prefersReducedMotion(): boolean {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function setMobileMenuOpen(open: boolean): void {
+        if (!siteHeader || !mobileMenuBtn) return;
+        siteHeader.classList.toggle('is-menu-open', open);
+        mobileMenuBtn.setAttribute('aria-expanded', String(open));
+    }
+
+    function setActiveTocId(sectionEl: HTMLElement, activeId: string): void {
+        const railLinks = Array.from(sectionEl.querySelectorAll<HTMLAnchorElement>('.toc-rail .toc-link'));
+        const mobileList = mobileTocBar?.querySelector<HTMLElement>('.toc-list') ?? null;
+        const mobileLinks = mobileTocBar
+            ? Array.from(mobileTocBar.querySelectorAll<HTMLAnchorElement>('.toc-link'))
+            : [];
+
+        for (const link of [...railLinks, ...mobileLinks]) {
+            const isCurrent = link.hash === `#${activeId}`;
+            if (isCurrent) {
+                link.setAttribute('aria-current', 'location');
+            } else {
+                link.removeAttribute('aria-current');
+            }
+        }
+
+        if (mobileList && mobileList.scrollWidth > mobileList.clientWidth) {
+            const activeMobileLink = mobileLinks.find((link) => link.hash === `#${activeId}`);
+            if (activeMobileLink) {
+                mobileList.scrollTo({ left: Math.max(0, activeMobileLink.offsetLeft - 16) });
+            }
+        }
+    }
+
+    function updateActiveToc(): void {
+        const activeSectionEl = document.getElementById(activeTab);
+        if (!activeSectionEl || activeSectionEl.classList.contains('hidden-section')) return;
+
+        const railLinks = Array.from(activeSectionEl.querySelectorAll<HTMLAnchorElement>('.toc-rail .toc-link'));
+        const blocks = railLinks
+            .map((link) => document.getElementById(link.hash.slice(1)))
+            .filter((el): el is HTMLElement => el !== null);
+        if (!blocks.length) return;
+
+        const isCompact = window.innerWidth <= 1120;
+        const marker = isCompact ? Math.max(128, window.innerHeight * 0.3) : window.innerHeight * 0.35;
+        const canScroll = document.documentElement.scrollHeight > window.innerHeight + 4;
+        const atBottom =
+            canScroll && window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
+        const passed = blocks.filter((block) => block.getBoundingClientRect().top <= marker);
+        const current = atBottom ? blocks[blocks.length - 1] : passed[passed.length - 1] ?? blocks[0];
+        setActiveTocId(activeSectionEl, current.id);
+    }
+
+    function syncMobileTocBar(tabId: string): void {
+        if (!mobileTocBar) return;
+        const tabEl = document.getElementById(tabId);
+        const sourceList = tabEl?.querySelector<HTMLOListElement>('.toc-rail .toc-list');
+        if (!sourceList) {
+            mobileTocBar.replaceChildren();
+            mobileTocBar.classList.add('hidden');
+            return;
+        }
+        mobileTocBar.replaceChildren(sourceList.cloneNode(true));
+        mobileTocBar.classList.remove('hidden');
+    }
 
     const chartCanvas = document.getElementById('encodeChart');
     const redrawChart =
@@ -478,6 +549,7 @@ export function initExplorer(): ExplorerController {
             tabScrollPositions.set(activeTab, window.scrollY);
             activeTab = resolved.topTab;
         }
+        setMobileMenuOpen(false);
         navBtns.forEach((btn) => {
             const isMatch = btn.dataset.target === resolved.topTab;
             btn.classList.toggle('tab-active', isMatch);
@@ -487,6 +559,7 @@ export function initExplorer(): ExplorerController {
         sections.forEach((sec) => {
             sec.classList.toggle('hidden-section', sec.id !== resolved.topTab);
         });
+        syncMobileTocBar(resolved.topTab);
         if (!skipScrollRestore) {
             window.scrollTo({
                 top: tabScrollPositions.get(resolved.topTab) ?? 0,
@@ -496,9 +569,33 @@ export function initExplorer(): ExplorerController {
         if (resolved.topTab === 'sec-pipeline' && redrawChart) {
             requestAnimationFrame(redrawChart);
         }
-        if (resolved.topTab === 'sec-dataflow') {
-            requestAnimationFrame(updateCurrentBlock);
-        }
+        requestAnimationFrame(updateActiveToc);
+    }
+
+    if (mobileMenuBtn && siteHeader) {
+        mobileMenuBtn.addEventListener('click', () => {
+            const isOpen = siteHeader.classList.contains('is-menu-open');
+            setMobileMenuOpen(!isOpen);
+        });
+        navRepoMobile?.addEventListener('click', () => setMobileMenuOpen(false));
+        document.addEventListener('click', (evt) => {
+            if (
+                siteHeader.classList.contains('is-menu-open') &&
+                evt.target instanceof Node &&
+                !siteHeader.contains(evt.target)
+            ) {
+                setMobileMenuOpen(false);
+            }
+        });
+        document.addEventListener('keydown', (evt) => {
+            if (evt.key === 'Escape' && siteHeader.classList.contains('is-menu-open')) {
+                setMobileMenuOpen(false);
+                mobileMenuBtn.focus();
+            }
+        });
+        window.matchMedia('(min-width: 1121px)').addEventListener('change', (evt) => {
+            if (evt.matches) setMobileMenuOpen(false);
+        });
     }
 
     navBtns.forEach((btn, idx) => {
@@ -1283,58 +1380,78 @@ export function initExplorer(): ExplorerController {
         return acc;
     }, {} as Record<keyof typeof SPLIT_CLIPS, () => void>));
 
-    // --- Dataflow sub-navigation scroll spy ---
-    const subnavList = document.querySelector<HTMLElement>('.df-subnav-list');
-    const subnavLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('.df-subnav-link'));
-    const subnavBlocks = subnavLinks
-        .map((link) => document.getElementById(link.hash.slice(1)))
-        .filter((el): el is HTMLElement => el !== null);
+    // --- Content List Scrollspy, Smooth Anchors, and Scroll-to-Top ---
+    document.addEventListener('click', (evt) => {
+        if (!(evt.target instanceof Element)) return;
+        const link = evt.target.closest<HTMLAnchorElement>('.toc-link');
+        if (!link || !link.hash) return;
+        const targetId = link.hash.slice(1);
+        const targetEl = document.getElementById(targetId);
+        if (!targetEl) return;
 
-    function setCurrentBlock(id: string): void {
-        subnavLinks.forEach((link) => {
-            const isCurrent = link.hash === `#${id}`;
-            if (isCurrent) {
-                link.setAttribute('aria-current', 'location');
-                if (subnavList && subnavList.scrollWidth > subnavList.clientWidth) {
-                    subnavList.scrollTo({ left: Math.max(0, link.offsetLeft - 16) });
-                }
-            } else {
-                link.removeAttribute('aria-current');
-            }
+        evt.preventDefault();
+        setMobileMenuOpen(false);
+        history.replaceState(null, '', link.hash);
+        targetEl.scrollIntoView({
+            behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            block: 'start',
         });
-    }
+        targetEl.focus({ preventScroll: true });
 
-    function updateCurrentBlock(): void {
-        const dataflowSection = document.getElementById('sec-dataflow');
-        if (
-            !subnavBlocks.length ||
-            !dataflowSection ||
-            dataflowSection.classList.contains('hidden-section')
-        ) {
-            return;
+        const activeSectionEl = document.getElementById(activeTab);
+        if (activeSectionEl) {
+            setActiveTocId(activeSectionEl, targetId);
         }
-        const marker = window.innerHeight * 0.35;
-        const atBottom =
-            window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2;
-        const passed = subnavBlocks.filter(
-            (block) => block.getBoundingClientRect().top <= marker,
-        );
-        const current = atBottom
-            ? subnavBlocks[subnavBlocks.length - 1]
-            : passed[passed.length - 1] ?? subnavBlocks[0];
-        setCurrentBlock(current.id);
-    }
+    });
 
-    let subnavFrame = 0;
+    let tocFrame = 0;
     window.addEventListener(
         'scroll',
         () => {
-            cancelAnimationFrame(subnavFrame);
-            subnavFrame = requestAnimationFrame(updateCurrentBlock);
+            cancelAnimationFrame(tocFrame);
+            tocFrame = requestAnimationFrame(updateActiveToc);
         },
         { passive: true },
     );
-    updateCurrentBlock();
+    syncMobileTocBar(activeTab);
+    updateActiveToc();
+
+    const scrollTopBtn = document.getElementById('scroll-top-btn');
+    const scrollTopSentinel = document.getElementById('scroll-top-sentinel');
+    const mainContentEl = document.getElementById('main-content');
+    if (scrollTopBtn) {
+        const setScrollTopVisible = (visible: boolean): void => {
+            scrollTopBtn.classList.toggle('is-visible', visible);
+            if (!visible && document.activeElement === scrollTopBtn) {
+                mainContentEl?.focus({ preventScroll: true });
+            }
+        };
+
+        if (scrollTopSentinel && typeof IntersectionObserver !== 'undefined') {
+            const observer = new IntersectionObserver(
+                (entries) => {
+                    const entry = entries[0];
+                    if (entry) setScrollTopVisible(!entry.isIntersecting);
+                },
+                { threshold: 0 },
+            );
+            observer.observe(scrollTopSentinel);
+        } else {
+            const onScrollTopCheck = (): void => setScrollTopVisible(window.scrollY > 280);
+            window.addEventListener('scroll', onScrollTopCheck, { passive: true });
+            onScrollTopCheck();
+        }
+
+        scrollTopBtn.addEventListener('click', (evt) => {
+            window.scrollTo({
+                top: 0,
+                behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+            });
+            if (evt.detail === 0) {
+                mainContentEl?.focus({ preventScroll: true });
+            }
+        });
+    }
 
     revealHashTarget();
     if (document.readyState !== 'complete') {

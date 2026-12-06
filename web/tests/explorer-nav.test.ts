@@ -27,6 +27,18 @@ describe('explorer navigation routing', () => {
       topTab: 'sec-pipeline',
       scrollTargetId: 'sec-engine-paths',
     });
+    assert.deepEqual(resolveSectionTarget('sec-engine-overview'), {
+      topTab: 'sec-pipeline',
+      scrollTargetId: 'sec-engine-overview',
+    });
+    assert.deepEqual(resolveSectionTarget('sec-engine-tables'), {
+      topTab: 'sec-pipeline',
+      scrollTargetId: 'sec-engine-tables',
+    });
+    assert.deepEqual(resolveSectionTarget('sec-color-overview'), {
+      topTab: 'sec-color',
+      scrollTargetId: 'sec-color-overview',
+    });
     assert.deepEqual(resolveSectionTarget('sec-comparison-matrix'), {
       topTab: 'sec-dataflow',
       scrollTargetId: 'sec-comparison-matrix',

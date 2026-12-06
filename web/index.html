@@ -58,10 +58,11 @@
     <link rel="stylesheet" href="./src/styles/main.css">
 </head>
 <body>
+    <div id="scroll-top-sentinel" class="scroll-sentinel" aria-hidden="true"></div>
     <a href="#main-content" class="skip-link">Skip to content</a>
     <div class="ambient-glow" aria-hidden="true"></div>
 
-    <header class="site-header">
+    <header id="site-header" class="site-header">
         <div class="header-inner">
             <button type="button" data-nav-target="sec-architecture" class="brand">
                 <span class="brand-mark" aria-hidden="true">
@@ -75,7 +76,7 @@
                 Video-Compression
             </button>
 
-            <nav class="header-nav" aria-label="Primary">
+            <nav id="primary-nav-panel" class="header-nav" aria-label="Primary">
                 <div class="nav-tabs" role="tablist" aria-label="Primary">
                     <button type="button" id="nav-tab-arch" data-target="sec-architecture" class="nav-btn nav-tab tab-active" role="tab" aria-controls="sec-architecture" aria-selected="true" tabindex="0">Architecture</button>
                     <button type="button" id="nav-tab-pipeline" data-target="sec-pipeline" class="nav-btn nav-tab" role="tab" aria-controls="sec-pipeline" aria-selected="false" tabindex="-1">Pipeline &amp; Engine</button>
@@ -85,16 +86,37 @@
                     <button type="button" id="nav-tab-calc" data-target="sec-calc" class="nav-btn nav-tab" role="tab" aria-controls="sec-calc" aria-selected="false" tabindex="-1">BPP Calculator</button>
                     <button type="button" id="nav-tab-hw" data-target="sec-hw" class="nav-btn nav-tab" role="tab" aria-controls="sec-hw" aria-selected="false" tabindex="-1">Hardware</button>
                 </div>
+                <a href="https://github.com/SimpNick6703/Video-Compression" class="nav-repo nav-repo-mobile" target="_blank" rel="noopener noreferrer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+                        <path d="M9 18c-4.51 2-5-2-7-2"></path>
+                    </svg>
+                    GitHub Repository
+                </a>
             </nav>
 
-            <a href="https://github.com/SimpNick6703/Video-Compression" class="nav-repo" target="_blank" rel="noopener noreferrer">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
-                    <path d="M9 18c-4.51 2-5-2-7-2"></path>
-                </svg>
-                GitHub
-            </a>
+            <div class="header-actions">
+                <a href="https://github.com/SimpNick6703/Video-Compression" class="nav-repo nav-repo-desktop" target="_blank" rel="noopener noreferrer">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+                        <path d="M9 18c-4.51 2-5-2-7-2"></path>
+                    </svg>
+                    GitHub
+                </a>
+                <button type="button" id="mobile-menu-btn" class="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="primary-nav-panel">
+                    <svg class="menu-icon-open" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="4" y1="7" x2="20" y2="7"></line>
+                        <line x1="4" y1="12" x2="20" y2="12"></line>
+                        <line x1="4" y1="17" x2="20" y2="17"></line>
+                    </svg>
+                    <svg class="menu-icon-close" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
         </div>
+        <nav id="mobile-toc-bar" class="mobile-toc-bar hidden" aria-label="Page content list"></nav>
     </header>
 
     <main id="main-content" class="app-shell" tabindex="-1">
@@ -685,8 +707,22 @@
                         </svg>
                     </a>
                 </div>
-                    <!-- 5-Step Native CLI Execution Pipeline (Juice v2 Dotted Schematic Panel) -->
-                    <div class="pipeline-panel">
+                <div class="toc-layout">
+                    <aside class="toc-rail" aria-label="Pipeline sections">
+                        <nav class="toc-nav" aria-label="Pipeline content list">
+                            <p class="toc-heading">Content List</p>
+                            <ol class="toc-list">
+                                <li><a href="#sec-engine-overview" class="toc-link">Pipeline stages</a></li>
+                                <li><a href="#sec-engine" class="toc-link">Parallel engine</a></li>
+                                <li><a href="#sec-engine-paths" class="toc-link">Decision paths</a></li>
+                                <li><a href="#sec-engine-tables" class="toc-link">Rules &amp; tables</a></li>
+                            </ol>
+                        </nav>
+                    </aside>
+
+                    <div class="toc-main">
+                        <!-- 5-Step Native CLI Execution Pipeline (Juice v2 Dotted Schematic Panel) -->
+                        <div id="sec-engine-overview" class="df-anchor pipeline-panel" tabindex="-1">
                         <div class="console-bracket">
                             <div class="console-box">
                                 <div class="console-header">
@@ -734,7 +770,7 @@
                     </div>
 
                     <!-- Engine Overview + Parallel vs Serial Chart -->
-                    <div id="sec-engine" class="df-anchor df-block">
+                    <div id="sec-engine" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">Execution Engine</p>
                             <h3 class="df-title">Parallel Processing Engine</h3>
@@ -771,7 +807,7 @@
                     </div>
 
                     <!-- Which Path Each Input Takes (Interactive Decision State Machine) -->
-                    <div id="sec-engine-paths" class="df-anchor df-block">
+                    <div id="sec-engine-paths" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">Decision state machine</p>
@@ -887,12 +923,13 @@
                             </div>
                         </div>
 
-                        <p class="df-callout mt-4">
-                            <strong>The rule to remember:</strong>
-                            HDR survives only as HEVC from a GPU encoder. Every other HDR path is converted to SDR on the CPU, even when a GPU does the encoding. <a href="#sec-color-decisions" class="vc-link-inline">See why</a>.
-                        </p>
+                        <div id="sec-engine-tables" class="df-anchor pt-2" tabindex="-1">
+                            <p class="df-callout mt-4">
+                                <strong>The rule to remember:</strong>
+                                HDR survives only as HEVC from a GPU encoder. Every other HDR path is converted to SDR on the CPU, even when a GPU does the encoding. <a href="#sec-color-decisions" class="vc-link-inline">See why</a>.
+                            </p>
 
-                        <details class="df-details df-card mt-4">
+                            <details class="df-details df-card mt-4">
                             <summary>State-machine flowchart diagram (SVG render)</summary>
                             <div class="df-details-body">
                                 <div class="mermaid-diagram-wrapper">
@@ -1149,7 +1186,10 @@
                                 <p><strong>Tested:</strong> 464 real encodes with the bundled FFmpeg n9.1 across 29 inputs (H.264, HEVC, AV1, VP9, MPEG-4 in SDR, HDR10, HLG), both output codecs, scaled and unscaled, on NVENC (RTX 4060, Windows), VA-API (Intel UHD 630, Linux), and both CPU encoders.</p>
                             </div>
                         </details>
+                        </div>
                     </div>
+                    </div>
+                </div>
             </section>
 
             <!-- SECTION 4: DATAFLOW & SCHEMATICS -->
@@ -1165,18 +1205,23 @@
                     </div>
                 </div>
 
-                    <nav id="df-subnav" class="df-subnav" aria-label="Dataflow sections">
-                        <ol class="df-subnav-list">
-                            <li><a href="#sec-assumptions" class="df-subnav-link"><span class="df-subnav-num">1</span>At a glance</a></li>
-                            <li><a href="#sec-topology-rack" class="df-subnav-link"><span class="df-subnav-num">2</span>Mode explorer</a></li>
-                            <li><a href="#sec-physical-schematics" class="df-subnav-link"><span class="df-subnav-num">3</span>Pipeline diagrams</a></li>
-                            <li><a href="#sec-comparison-matrix" class="df-subnav-link"><span class="df-subnav-num">4</span>Benchmarks</a></li>
-                            <li><a href="#sec-smart-split" class="df-subnav-link"><span class="df-subnav-num">5</span>Split &amp; stitch</a></li>
-                            <li><a href="#sec-df-references" class="df-subnav-link"><span class="df-subnav-num">6</span>References</a></li>
-                        </ol>
-                    </nav>
+                <div class="toc-layout">
+                    <aside class="toc-rail" aria-label="Dataflow sections">
+                        <nav id="df-subnav" class="toc-nav" aria-label="Dataflow content list">
+                            <p class="toc-heading">Content List</p>
+                            <ol class="toc-list">
+                                <li><a href="#sec-assumptions" class="toc-link">At a glance</a></li>
+                                <li><a href="#sec-topology-rack" class="toc-link">Mode explorer</a></li>
+                                <li><a href="#sec-physical-schematics" class="toc-link">Pipeline diagrams</a></li>
+                                <li><a href="#sec-comparison-matrix" class="toc-link">Benchmarks</a></li>
+                                <li><a href="#sec-smart-split" class="toc-link">Split &amp; stitch</a></li>
+                                <li><a href="#sec-df-references" class="toc-link">References</a></li>
+                            </ol>
+                        </nav>
+                    </aside>
 
-                    <div id="sec-assumptions" class="df-anchor df-block">
+                    <div class="toc-main">
+                    <div id="sec-assumptions" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">1 &middot; At a glance</p>
                             <h4 class="df-title">What changes when frames stay on the GPU</h4>
@@ -1241,7 +1286,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-topology-rack" class="df-anchor df-block">
+                    <div id="sec-topology-rack" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">2 &middot; Mode explorer</p>
                             <h4 class="df-title">Pick a pipeline, see which hardware does the work</h4>
@@ -1396,7 +1441,7 @@
                         </p>
                     </div>
 
-                    <div id="sec-physical-schematics" class="df-anchor df-block">
+                    <div id="sec-physical-schematics" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">3 &middot; Pipeline diagrams</p>
                             <h4 class="df-title">How the pipeline evolved: three physical paths</h4>
@@ -1566,7 +1611,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-comparison-matrix" class="df-anchor df-block">
+                    <div id="sec-comparison-matrix" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">4 &middot; Benchmarks</p>
@@ -1710,7 +1755,7 @@
                         </details>
                     </div>
 
-                    <div id="sec-smart-split" class="df-anchor df-block">
+                    <div id="sec-smart-split" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">5 &middot; Split &amp; stitch</p>
                             <h4 class="df-title">How one video becomes two parallel encodes</h4>
@@ -1754,7 +1799,7 @@
                         </details>
                     </div>
 
-                    <div id="sec-df-references" class="df-anchor df-block">
+                    <div id="sec-df-references" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">6 &middot; References</p>
                             <h4 class="df-title">Further reading</h4>
@@ -1790,6 +1835,8 @@
                             </a>
                         </div>
                     </div>
+                    </div>
+                </div>
             </section>
 
             <!-- SECTION 5: HDR & COLOR -->
@@ -1805,7 +1852,24 @@
                     </div>
                 </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="toc-layout">
+                    <aside class="toc-rail" aria-label="HDR and Color sections">
+                        <nav class="toc-nav" aria-label="HDR and Color content list">
+                            <p class="toc-heading">Content List</p>
+                            <ol class="toc-list">
+                                <li><a href="#sec-color-overview" class="toc-link">Overview</a></li>
+                                <li><a href="#sec-color-codec" class="toc-link">Codec</a></li>
+                                <li><a href="#sec-color-depth" class="toc-link">Color depth</a></li>
+                                <li><a href="#sec-color-hdr" class="toc-link">Dynamic range</a></li>
+                                <li><a href="#sec-color-decisions" class="toc-link">Decisions</a></li>
+                                <li><a href="#sec-color-tonemap" class="toc-link">Tone mapping</a></li>
+                                <li><a href="#sec-color-benchmarks" class="toc-link">Benchmarks</a></li>
+                            </ol>
+                        </nav>
+                    </aside>
+
+                    <div class="toc-main">
+                    <div id="sec-color-overview" class="df-anchor grid grid-cols-1 md:grid-cols-3 gap-4" tabindex="-1">
                         <div class="df-stat">
                             <div class="df-label">Codec</div>
                             <div class="df-stat-value vc-tone-accent">How is it packed?</div>
@@ -1823,7 +1887,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-color-codec" class="df-anchor df-block">
+                    <div id="sec-color-codec" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">1 &middot; Codec</p>
@@ -1879,7 +1943,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-color-depth" class="df-anchor df-block">
+                    <div id="sec-color-depth" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">2 &middot; Color depth</p>
                             <h4 class="df-title">How many steps exist between black and white</h4>
@@ -1905,7 +1969,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-color-hdr" class="df-anchor df-block">
+                    <div id="sec-color-hdr" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">3 &middot; Dynamic range</p>
@@ -1958,7 +2022,7 @@
                         </div>
                     </div>
 
-                    <div id="sec-color-decisions" class="df-anchor df-block">
+                    <div id="sec-color-decisions" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">4 &middot; Putting them together</p>
@@ -2113,7 +2177,7 @@
                         </details>
                     </div>
 
-                    <div id="sec-color-tonemap" class="df-anchor df-block">
+                    <div id="sec-color-tonemap" class="df-anchor df-block" tabindex="-1">
                         <div class="df-block-head">
                             <p class="df-eyebrow">5 &middot; Tone mapping</p>
                             <h4 class="df-title">How HDR becomes SDR</h4>
@@ -2148,7 +2212,7 @@ format=gbrpf32le</pre>
                         </ol>
                     </div>
 
-                    <div id="sec-color-benchmarks" class="df-anchor df-block">
+                    <div id="sec-color-benchmarks" class="df-anchor df-block" tabindex="-1">
                         <div class="sm-head-bar">
                             <div class="df-block-head sm-head-copy">
                                 <p class="df-eyebrow">6 &middot; Benchmarks</p>
@@ -2351,6 +2415,8 @@ format=gbrpf32le</pre>
                             </div>
                         </details>
                     </div>
+                    </div>
+                </div>
             </section>
 
             <!-- SECTION 6: BPP CALCULATOR -->
@@ -2463,6 +2529,14 @@ format=gbrpf32le</pre>
             GitHub Repository
         </a>
     </footer>
+
+    <button type="button" id="scroll-top-btn" class="scroll-top-btn" aria-label="Scroll to top" title="Scroll to top">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+        </svg>
+        <span>Top</span>
+    </button>
 
     <script type="module" src="./src/main.ts"></script>
 </body>
