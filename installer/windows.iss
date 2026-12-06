@@ -55,6 +55,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 LicenseFile=..\LICENSE
 OutputDir=..\dist
 OutputBaseFilename=VideoCompression-Setup-win64-{#AppVersion}
+SetupIconFile=icon.ico
 UninstallDisplayIcon={app}\videocompress.exe
 Compression=lzma2/max
 SolidCompression=yes
