@@ -694,7 +694,7 @@ export function initExplorer(): ExplorerController {
         priorityChain.replaceChildren();
 
         profile.chain.forEach((entry, index) => {
-            const row = document.createElement('div');
+            const row = document.createElement('li');
             row.className = `vc-chain-row${index === 0 ? ' is-primary' : ''}`;
 
             const badge = document.createElement('div');
@@ -1243,13 +1243,6 @@ export function initExplorer(): ExplorerController {
         };
         return acc;
     }, {} as Record<keyof typeof HDR_CLIPS, () => void>));
-
-    document.querySelectorAll<HTMLElement>('[data-hdr-side]').forEach((card) => {
-        card.addEventListener('click', () => {
-            const side = card.dataset.hdrSide;
-            if (side) syncSelectableGroup('data-hdr-side', side);
-        });
-    });
 
     const SPLIT_CLIPS = {
         '170s-110mb': {

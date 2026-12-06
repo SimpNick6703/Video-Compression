@@ -333,7 +333,7 @@
                         <details class="compat-details">
                             <summary class="compat-summary">
                                 <span>Browser &amp; Hardware Compatibility Notes</span>
-                                <svg class="compat-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg class="compat-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polyline points="6 9 12 15 18 9"></polyline>
                                 </svg>
                             </summary>
@@ -1760,20 +1760,32 @@
                             <h4 class="df-title">Further reading</h4>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                            <a href="https://developer.nvidia.com/video-codec-sdk" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
-                                <span class="df-card-title flex items-center justify-between">NVIDIA Video Codec SDK</span>
+                            <a href="https://developer.nvidia.com/video-codec-sdk" target="_blank" rel="noopener noreferrer" class="df-card df-ref-link p-4 block">
+                                <span class="df-card-title flex items-center justify-between gap-2">
+                                    <span>NVIDIA Video Codec SDK</span>
+                                    <svg class="df-ref-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </span>
                                 <span class="df-sub block mt-2">NVENC / NVDEC specs and CUDA surface management.</span>
                             </a>
-                            <a href="https://trac.ffmpeg.org/wiki/HWAccelIntro" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
-                                <span class="df-card-title flex items-center justify-between">FFmpeg HWAccel</span>
+                            <a href="https://trac.ffmpeg.org/wiki/HWAccelIntro" target="_blank" rel="noopener noreferrer" class="df-card df-ref-link p-4 block">
+                                <span class="df-card-title flex items-center justify-between gap-2">
+                                    <span>FFmpeg HWAccel</span>
+                                    <svg class="df-ref-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </span>
                                 <span class="df-sub block mt-2">Hardware acceleration filtergraphs and surface sharing.</span>
                             </a>
-                            <a href="https://developer.apple.com/documentation/videotoolbox" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
-                                <span class="df-card-title flex items-center justify-between">Apple VideoToolbox</span>
+                            <a href="https://developer.apple.com/documentation/videotoolbox" target="_blank" rel="noopener noreferrer" class="df-card df-ref-link p-4 block">
+                                <span class="df-card-title flex items-center justify-between gap-2">
+                                    <span>Apple VideoToolbox</span>
+                                    <svg class="df-ref-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </span>
                                 <span class="df-sub block mt-2">Hardware encoding and decoding on Apple Silicon and macOS.</span>
                             </a>
-                            <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="df-card p-4 block">
-                                <span class="df-card-title flex items-center justify-between">MP4 faststart</span>
+                            <a href="https://www.mpegflow.com/topics/containers/mp4-faststart" target="_blank" rel="noopener noreferrer" class="df-card df-ref-link p-4 block">
+                                <span class="df-card-title flex items-center justify-between gap-2">
+                                    <span>MP4 faststart</span>
+                                    <svg class="df-ref-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"></line><polyline points="7 7 17 7 17 17"></polyline></svg>
+                                </span>
                                 <span class="df-sub block mt-2">Moving the moov box to the front for progressive streaming.</span>
                             </a>
                         </div>
@@ -2157,7 +2169,7 @@ format=gbrpf32le</pre>
                             </div>
 
                             <div class="ix-grid-2">
-                                <button type="button" class="sm-node is-active" data-hdr-side="hevc" aria-pressed="true">
+                                <div class="ix-compare-card is-highlight">
                                     <span class="sm-card-head">
                                         <span class="sm-node-title vc-tone-ok">HEVC &middot; HDR Kept</span>
                                         <span id="hdr-hevc-size" class="df-chip vc-chip-ok">16.12 MB</span>
@@ -2165,9 +2177,9 @@ format=gbrpf32le</pre>
                                     <div class="ix-metric-head"><span>Encode Time</span><strong id="hdr-hevc-time" class="font-mono vc-tone-ok">8.5 s</strong></div>
                                     <div class="ix-metric-head"><span>CPU Load</span><strong id="hdr-hevc-cpu-txt" class="font-mono vc-tone-ok">2%</strong></div>
                                     <div class="df-meter ix-meter-lg"><span id="hdr-hevc-cpu-bar" class="df-meter-ok" style="width:2%"></span></div>
-                                </button>
+                                </div>
 
-                                <button type="button" class="sm-node" data-hdr-side="h264" aria-pressed="false">
+                                <div class="ix-compare-card is-warn">
                                     <span class="sm-card-head">
                                         <span class="sm-node-title vc-tone-warn">H.264 &middot; To SDR (CPU Tone-Map)</span>
                                         <span id="hdr-h264-size" class="df-chip vc-chip-warn">16.50 MB</span>
@@ -2175,7 +2187,7 @@ format=gbrpf32le</pre>
                                     <div class="ix-metric-head"><span>Encode Time</span><strong id="hdr-h264-time" class="font-mono vc-tone-warn">31.0 s</strong></div>
                                     <div class="ix-metric-head"><span>CPU Load</span><strong id="hdr-h264-cpu-txt" class="font-mono vc-tone-warn">72%</strong></div>
                                     <div class="df-meter ix-meter-lg"><span id="hdr-h264-cpu-bar" class="df-meter-warn" style="width:72%"></span></div>
-                                </button>
+                                </div>
                             </div>
 
                             <div class="sm-trace-bar" role="status" aria-live="polite">
@@ -2196,14 +2208,14 @@ format=gbrpf32le</pre>
                             </div>
 
                             <div class="ix-grid-2">
-                                <div class="sm-node">
+                                <div class="ix-compare-card">
                                     <span class="sm-card-head">
                                         <span class="sm-node-title vc-tone-danger">v1.2.0 (Legacy Split)</span>
                                         <span id="split-v12-gap" class="df-chip vc-chip-warn">Gap: 43 ms</span>
                                     </span>
                                     <span id="split-v12-stats" class="sm-node-sub">41.8 s &middot; 99.57 MB &middot; 4,693 kbps video</span>
                                 </div>
-                                <div class="sm-node is-active">
+                                <div class="ix-compare-card is-highlight">
                                     <span class="sm-card-head">
                                         <span class="sm-node-title vc-tone-ok">v1.3.0-rc5 (Current)</span>
                                         <span id="split-v13-gap" class="df-chip vc-chip-ok">Gap: none</span>
@@ -2436,11 +2448,11 @@ format=gbrpf32le</pre>
 
                 <div class="controls-card">
                     <h3 id="os-title" class="route-title pb-3 border-b">Windows Priority</h3>
-                    <div id="priority-chain" class="space-y-3"></div>
-                    <div class="vc-notice flex gap-3 items-start">
-                        <svg class="vc-icon vc-tone-accent mt-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-                        <p id="os-note"></p>
-                    </div>
+                    <ol id="priority-chain" class="vc-chain-list"></ol>
+                    <aside class="vc-info-note" aria-label="Hardware fallback note">
+                        <svg class="vc-info-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Zm0 4.25a1.25 1.25 0 1 1 0 2.5 1.25 1.25 0 1 1 0-2.5ZM11 11.5a1 1 0 0 1 2 0v5a1 1 0 0 1-2 0v-5Z"/></svg>
+                        <p id="os-note" class="vc-info-note-text"></p>
+                    </aside>
                 </div>
             </section>
         </main>
