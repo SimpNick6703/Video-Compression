@@ -56,7 +56,7 @@ For using prebuilt binaries from releases, you just need to download the executa
 ## How to use
 - In Windows:
   - Download any of the target filesize builds from [releases](https://github.com/SimpNick6703/Video-Compression/releases).
-  - Drag and drop your video directly onto the executable (e.g., `100mb-hevc-win64-v1.3.0.exe`). (Or run from terminal as `./{size}mb-{codec}-win64-{version}.exe <input.mp4> [output.mp4]`).
+  - Drag and drop your video directly onto the executable (e.g., `100mb-hevc-win64-v1.3.1.exe`). (Or run from terminal as `./{size}mb-{codec}-win64-{version}.exe <input.mp4> [output.mp4]`).
   - Or install `VideoCompression-Setup-win64-<version>.exe` from [releases](https://github.com/SimpNick6703/Video-Compression/releases) to add a **Video-Compression** submenu (*Compress to 20 MB / 50 MB / 100 MB / 1 GB / Custom...*) to the right-click menu of `.mp4`, `.mkv`, `.mov`, `.avi`, `.webm`, `.m4v`, `.flv` and `.3gp` files. On Windows 11 it is under **Show more options**. The installer asks for the codec (HEVC or H.264); reinstall to change it. Updates keep the earlier choice, and a first silent install uses HEVC unless `/CODEC=h264` is passed. It installs for the current user only (no admin prompt), and uninstalling removes the menu.
 
 - In Linux:
@@ -72,7 +72,7 @@ For using prebuilt binaries from releases, you just need to download the executa
   - *(For Intel Macs)*: Simply run `python build.py` on your machine; it will automatically detect `x86_64`, fetch the matching minimal FFmpeg binary from [ffmpeg-minimal-builds](https://github.com/SimpNick6703/ffmpeg-minimal-builds), and build native `{size}mb-{codec}-macos-x86_64` executables for you.
 
 > [!NOTE]
-> `{version}` is the release tag, for example `v1.3.0`. `{codec}` can be either `hevc` or `h264` depending on the build you downloaded. HEVC offers better compression efficiency, while H.264 offers better compatibility with older devices.
+> `{version}` is the release tag, for example `v1.3.1`. `{codec}` can be either `hevc` or `h264` depending on the build you downloaded. HEVC offers better compression efficiency, while H.264 offers better compatibility with older devices.
 
 > [!NOTE]
 > **HDR videos (HDR10 and HLG):** with a GPU encoder, HEVC keeps the video in HDR at its original bit depth (10-bit stays 10-bit, 8-bit stays 8-bit). H.264, and HEVC on the CPU encoder, convert it to standard colours (SDR) so it looks right on every screen and player. That conversion runs on the CPU, so it is slower: an 8.5 s 4K60 HDR10 clip took 31 s instead of 8.5 s on an RTX 4060 laptop, and HLG takes up to 1.5 times as long as HDR10.
